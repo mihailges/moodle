@@ -54,10 +54,21 @@ class array_of_items extends type_base {
 
     #[\Override]
     public function validate_data(mixed $data) {
+        return $this->validate_as_root($data);
+    }
+
+    #[\Override]
+    public function validate_value(mixed $data, array $path, array &$errors): mixed {
         if (!is_array($data)) {
-            throw new \core\exception\invalid_parameter_exception('Invalid data type, expected array.');
+            $errors[] = $this->get_invalid_value_error($path);
+            return null;
         }
 
-        return array_map(fn ($item) => $this->itemtype->validate_data($item), $data);
+        $validated = [];
+        foreach ($data as $key => $item) {
+            $validated[$key] = $this->itemtype->validate_value($item, [...$path, (string) $key], $errors);
+        }
+
+        return $validated;
     }
 }

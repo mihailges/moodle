@@ -16,9 +16,6 @@
 
 namespace core_user\route\schema;
 
-use core\exception\field_errors_exception;
-use core\exception\invalid_parameter_exception;
-use core\exception\unprocessable_entity_exception;
 use core\param;
 use core\router\schema\objects\scalar_type;
 use core\router\schema\objects\schema_object;
@@ -34,9 +31,6 @@ use core\router\schema\specification;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class user_creation extends schema_object implements referenced_object {
-    /** @var string[] The fields which must be supplied */
-    public const REQUIRED = ['username', 'firstName', 'lastName', 'email'];
-
     /** @var array The value of each optional field with a default, used when it is omitted */
     public const DEFAULTS = [
         'authenticationMethod' => 'manual',
@@ -53,10 +47,10 @@ class user_creation extends schema_object implements referenced_object {
      */
     public function __construct(...$extra) {
         $extra['content'] = [
-            'username' => new scalar_type(param::USERNAME),
-            'firstName' => new scalar_type(param::NOTAGS),
-            'lastName' => new scalar_type(param::NOTAGS),
-            'email' => new scalar_type(param::EMAIL),
+            'username' => new scalar_type(param::USERNAME, required: true),
+            'firstName' => new scalar_type(param::NOTAGS, required: true),
+            'lastName' => new scalar_type(param::NOTAGS, required: true),
+            'email' => new scalar_type(param::EMAIL, required: true),
             'mailFormat' => new scalar_type(param::INT, description: 'Email format preference: 0 for plain text, 1 for HTML.'),
             'mailDisplay' => new scalar_type(
                 param::INT,
@@ -95,98 +89,23 @@ class user_creation extends schema_object implements referenced_object {
         parent::__construct(...$extra);
     }
 
-    /**
-     * Validate the request, reporting every missing, unknown and invalid field together.
-     *
-     * @param mixed $data
-     * @return array The data, unchanged
-     * @throws unprocessable_entity_exception
-     */
     #[\Override]
     public function validate_data(mixed $data) {
-        $errors = [];
-        foreach (array_diff(self::REQUIRED, array_keys($data)) as $field) {
-            $errors[] = field_errors_exception::error('missingfield', get_string('missingfield', 'error', $field), $field);
-        }
-        $this->validate_object($this, $data, [], $errors);
-
-        if ($errors) {
-            throw new unprocessable_entity_exception($errors);
-        }
+        // The values are checked but not changed, for example true is not turned into 1.
+        $this->validate_as_root($data);
 
         return $data;
     }
 
-    /**
-     * Validate each field of an object against the schema, adding a problem entry for each failure.
-     *
-     * @param schema_object $schema
-     * @param array $data
-     * @param string[] $path The names leading to this object in the request
-     * @param array $errors The problem entries found so far
-     */
-    private function validate_object(schema_object $schema, array $data, array $path, array &$errors): void {
-        foreach ($data as $key => $value) {
-            // Where this field sits in the request, for example ['profile', 'city'], so an error can point at it.
-            $fieldpath = [...$path, (string) $key];
-            // The same location as a readable name, for example 'profile.city', for the error message.
-            $field = implode('.', $fieldpath);
-
-            // Reject a field the schema does not define, then move on to the next field.
-            if (!$schema->has($key)) {
-                $errors[] = field_errors_exception::error(
-                    'unknownfield',
-                    get_string('unknownfield', 'error', $field),
-                    ...$fieldpath,
-                );
-                continue;
-            }
-
-            $type = $schema->get($key);
-            if ($type instanceof schema_object) {
-                // A nested object, such as profile, must be a JSON object. That decodes to an associative array,
-                // or to an empty array for {}.
-                $valid = is_array($value) && ($value === [] || !array_is_list($value));
-                if ($valid) {
-                    // Check the fields inside it the same way, one level deeper.
-                    $this->validate_object($type, $value, $fieldpath, $errors);
-                }
-            } else {
-                // A single value, such as a name or a flag, must match its type.
-                $valid = $this->is_valid_scalar($field, $type, $value);
-            }
-
-            // Report a value of the wrong kind.
-            if (!$valid) {
-                $errors[] = field_errors_exception::error(
-                    'invalidvalue',
-                    get_string('invalidvalue', 'error', $field),
-                    ...$fieldpath,
-                );
-            }
-        }
-    }
-
-    /**
-     * Whether a scalar value is valid for its field.
-     *
-     * @param string $field
-     * @param type_base $type
-     * @param mixed $value
-     * @return bool
-     */
-    private function is_valid_scalar(string $field, type_base $type, mixed $value): bool {
-        if ($value === null) {
-            // Only a field whose default is null may be sent as null.
-            return array_key_exists($field, self::DEFAULTS) && self::DEFAULTS[$field] === null;
+    #[\Override]
+    protected function validate_field(string $key, type_base $type, mixed $value, array $path, array &$errors): mixed {
+        // Only a field whose default is null may be sent as null.
+        if ($value === null && !(array_key_exists($key, self::DEFAULTS) && self::DEFAULTS[$key] === null)) {
+            $errors[] = $this->get_invalid_value_error($path);
+            return null;
         }
 
-        try {
-            $type->validate_data($value);
-            return true;
-        } catch (invalid_parameter_exception) {
-            return false;
-        }
+        return parent::validate_field($key, $type, $value, $path, $errors);
     }
 
     #[\Override]
@@ -195,7 +114,6 @@ class user_creation extends schema_object implements referenced_object {
         ?string $path = null,
     ): ?\stdClass {
         $data = parent::get_openapi_description($api, $path);
-        $data->required = self::REQUIRED;
         $data->additionalProperties = false;
         $data->properties->profile->additionalProperties = false;
         $data->properties->timeZonePreference->type = ['string', 'null'];

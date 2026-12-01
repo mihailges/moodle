@@ -1,0 +1,27 @@
+issueNumber: MDL-90752
+notes:
+  core:
+    - type: improved
+      message: >-
+        The router now validates a request body against the route schema and
+        reports every problem together in one 422 response, using
+        `\core\exception\unprocessable_entity_exception`. A body with an unknown
+        field, a missing required field, a value of the wrong type, a value
+        which is too long or not an allowed option, or malformed JSON is now
+        rejected with a 422 response, instead of being ignored or rejected
+        with a 400 response. Requests without a body, or with an unsupported
+        content type, are still rejected with a 400 response.
+    - type: improved
+      message: >-
+        `\core\router\schema\objects\scalar_type` accepts the `maxlength` and
+        `enum` options. `required` is enforced and, together with `maxlength`
+        and `enum`, is described in the OpenAPI specification. Routes with a
+        request body also document the 422 response.
+    - type: improved
+      message: >-
+        Custom schemas which override `\core\router\schema\objects\type_base::validate_data()`
+        can override `validate_value()` as well, to add several problems to the list
+        of errors, with a path to the value, instead of stopping at the first one.
+        `validate_data()` of the schema objects now throws
+        `\core\exception\unprocessable_entity_exception`, rather than
+        `\invalid_parameter_exception`.

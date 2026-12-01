@@ -17,6 +17,7 @@
 namespace core\router\schema\objects;
 
 use core\exception\coding_exception;
+use core\exception\field_errors_exception;
 use core\router\schema\specification;
 
 /**
@@ -73,23 +74,58 @@ class schema_object extends type_base {
 
     #[\Override]
     public function validate_data(mixed $data) {
-        foreach ($data as $key => $values) {
+        return $this->validate_as_root($data);
+    }
+
+    #[\Override]
+    public function validate_value(mixed $data, array $path, array &$errors): mixed {
+        // A JSON object decodes to an associative array, or to an empty array for {}.
+        if (!is_array($data) || ($data !== [] && array_is_list($data))) {
+            $errors[] = $this->get_invalid_value_error($path);
+            return null;
+        }
+
+        foreach ($this->content as $key => $child) {
+            if ($child->is_required() && !array_key_exists($key, $data)) {
+                $fieldpath = [...$path, (string) $key];
+                $errors[] = field_errors_exception::error(
+                    'missingfield',
+                    get_string('missingfield', 'error', implode('.', $fieldpath)),
+                    ...$fieldpath,
+                );
+            }
+        }
+
+        $validated = [];
+        foreach ($data as $key => $value) {
+            $fieldpath = [...$path, (string) $key];
             if (!$this->has($key)) {
-                // We do not know about this one.
-                // Remove it from the params array.
-                $data = array_diff_key(
-                    $data,
-                    [$key => $values],
+                $errors[] = field_errors_exception::error(
+                    'unknownfield',
+                    get_string('unknownfield', 'error', implode('.', $fieldpath)),
+                    ...$fieldpath,
                 );
                 continue;
             }
 
-            // Validate this parameter.
-            $child = $this->content[$key];
-            $data[$key] = $child->validate_data($values);
+            $validated[$key] = $this->validate_field($key, $this->content[$key], $value, $fieldpath, $errors);
         }
 
-        return $data;
+        return $validated;
+    }
+
+    /**
+     * Validate the value of one of the fields of this object.
+     *
+     * @param string $key The name of the field
+     * @param type_base $type The schema of the field
+     * @param mixed $value
+     * @param string[] $path The names leading to the value in the request, including the name of the field
+     * @param array $errors The problem entries found so far
+     * @return mixed The validated value
+     */
+    protected function validate_field(string $key, type_base $type, mixed $value, array $path, array &$errors): mixed {
+        return $type->validate_value($value, $path, $errors);
     }
 
     #[\Override]

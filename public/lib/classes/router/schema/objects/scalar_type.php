@@ -16,6 +16,8 @@
 
 namespace core\router\schema\objects;
 
+use core\exception\field_errors_exception;
+use core\exception\invalid_parameter_exception;
 use core\param;
 use core\router\schema\specification;
 
@@ -33,6 +35,8 @@ class scalar_type extends type_base {
      * @param param $type The Moodle PARAM_ type
      * @param bool $required Whether the value is required or not
      * @param mixed $default The value used if none was supplied (request bodies only)
+     * @param int|null $maxlength The maximum length of a string value
+     * @param array|null $enum The values which are allowed
      * @param mixed[] ...$extra
      */
     public function __construct(
@@ -42,6 +46,10 @@ class scalar_type extends type_base {
         protected bool $required = false,
         /** @var mixed $default The value used if none was supplied (request bodies only) */
         protected mixed $default = null,
+        /** @var int|null The maximum length of a string value */
+        protected ?int $maxlength = null,
+        /** @var array|null The values which are allowed */
+        protected ?array $enum = null,
         ...$extra,
     ) {
         parent::__construct(...$extra);
@@ -61,10 +69,52 @@ class scalar_type extends type_base {
     }
 
     #[\Override]
+    public function is_required(): bool {
+        return $this->required;
+    }
+
+    #[\Override]
     public function validate_data(mixed $data) {
-        return $this->type->validate_param(
-            param: $data,
-            allownull: $this->required ? NULL_NOT_ALLOWED : NULL_ALLOWED,
-        );
+        return $this->validate_as_root($data);
+    }
+
+    #[\Override]
+    public function validate_value(mixed $data, array $path, array &$errors): mixed {
+        $field = implode('.', $path);
+
+        if ($data === null) {
+            if ($this->required) {
+                $errors[] = field_errors_exception::error('missingfield', get_string('missingfield', 'error', $field), ...$path);
+            }
+
+            return null;
+        }
+
+        try {
+            $value = $this->type->validate_param(param: $data, allownull: NULL_ALLOWED);
+        } catch (invalid_parameter_exception) {
+            $errors[] = $this->get_invalid_value_error($path);
+            return null;
+        }
+
+        if ($this->maxlength !== null && is_scalar($value) && mb_strlen((string) $value) > $this->maxlength) {
+            $errors[] = field_errors_exception::error(
+                'maxlength',
+                get_string('invalidvaluelength', 'error', ['field' => $field, 'max' => $this->maxlength]),
+                ...$path,
+            );
+            return null;
+        }
+
+        if ($this->enum !== null && !in_array((string) $value, array_map(strval(...), $this->enum), true)) {
+            $errors[] = field_errors_exception::error(
+                'enum',
+                get_string('invalidvalueoption', 'error', ['field' => $field, 'values' => implode(', ', $this->enum)]),
+                ...$path,
+            );
+            return null;
+        }
+
+        return $value;
     }
 }

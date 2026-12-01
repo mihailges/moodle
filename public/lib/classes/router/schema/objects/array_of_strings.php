@@ -16,6 +16,7 @@
 
 namespace core\router\schema\objects;
 
+use core\exception\invalid_parameter_exception;
 use core\param;
 use core\router\schema\referenced_object;
 
@@ -48,17 +49,27 @@ final class array_of_strings extends array_of_things implements referenced_objec
     }
 
     #[\Override]
-    public function validate_data(mixed $data) {
-        foreach ($data as $name => $value) {
-            $this->keyparamtype->validate_param(
-                param: $name,
-                debuginfo: $this->get_debug_info_for_validation_failure($this->keyparamtype, $name),
-            );
-            $this->valueparamtype->validate_param(
-                param: $value,
-                debuginfo: $this->get_debug_info_for_validation_failure($this->valueparamtype, $value),
-            );
+    public function validate_value(mixed $data, array $path, array &$errors): mixed {
+        if (!is_array($data)) {
+            $errors[] = $this->get_invalid_value_error($path);
+            return null;
         }
+
+        foreach ($data as $name => $value) {
+            try {
+                $this->keyparamtype->validate_param(
+                    param: (string) $name,
+                    debuginfo: $this->get_debug_info_for_validation_failure($this->keyparamtype, $name),
+                );
+                $this->valueparamtype->validate_param(
+                    param: $value,
+                    debuginfo: $this->get_debug_info_for_validation_failure($this->valueparamtype, $value),
+                );
+            } catch (invalid_parameter_exception) {
+                $errors[] = $this->get_invalid_value_error([...$path, (string) $name]);
+            }
+        }
+
         return $data;
     }
 
@@ -66,13 +77,15 @@ final class array_of_strings extends array_of_things implements referenced_objec
      * Get the debug info for a validation failure.
      *
      * @param param $type
-     * @param string $value
+     * @param mixed $value
      * @return string
      */
     protected function get_debug_info_for_validation_failure(
         param $type,
-        string $value,
+        mixed $value,
     ): string {
+        $value = is_scalar($value) ? (string) $value : gettype($value);
+
         return  "The value '{$value}' was not of type {$type->value}.";
     }
 }

@@ -20,7 +20,6 @@ use core\param;
 use core\router\schema\referenced_object;
 use core\router\schema\specification;
 use core\tests\router\route_testcase;
-use invalid_parameter_exception;
 
 /**
  * Tests for a scalar type.
@@ -74,7 +73,21 @@ final class scalar_type_test extends route_testcase {
             required: true,
         );
 
-        $this->expectException(invalid_parameter_exception::class);
+        $this->expectException(\core\exception\unprocessable_entity_exception::class);
         $object->validate_data(null);
+    }
+
+    public function test_maxlength_and_enum(): void {
+        $object = new scalar_type(type: param::TEXT, maxlength: 3, enum: ['abc', 'xyz', 'toolong']);
+
+        $this->assertSame('abc', $object->validate_data('abc'));
+
+        $errors = [];
+        $object->validate_value('toolong', ['title'], $errors);
+        $this->assertSame(['#/title:maxlength'], array_map(fn ($e) => "{$e['pointer']}:{$e['code']}", $errors));
+
+        $errors = [];
+        $object->validate_value('foo', ['title'], $errors);
+        $this->assertSame(['#/title:enum'], array_map(fn ($e) => "{$e['pointer']}:{$e['code']}", $errors));
     }
 }

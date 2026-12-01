@@ -65,6 +65,14 @@ class scalar_type extends type_base {
             $data->description = $this->description;
         }
 
+        if ($this->maxlength !== null) {
+            $data->maxLength = $this->maxlength;
+        }
+
+        if ($this->enum !== null) {
+            $data->enum = array_values($this->enum);
+        }
+
         return $data;
     }
 

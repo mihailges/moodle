@@ -90,4 +90,12 @@ final class scalar_type_test extends route_testcase {
         $object->validate_value('foo', ['title'], $errors);
         $this->assertSame(['#/title:enum'], array_map(fn ($e) => "{$e['pointer']}:{$e['code']}", $errors));
     }
+
+    public function test_constraints_in_openapi(): void {
+        $schema = (new scalar_type(type: param::TEXT, maxlength: 3, enum: ['abc', 'xyz']))
+            ->get_openapi_description(new specification());
+
+        $this->assertSame(3, $schema->maxLength);
+        $this->assertSame(['abc', 'xyz'], $schema->enum);
+    }
 }

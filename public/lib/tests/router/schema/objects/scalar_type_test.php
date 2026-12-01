@@ -176,6 +176,7 @@ final class scalar_type_test extends route_testcase {
         $object->validate_value('foo', ['title'], $errors);
         $this->assertSame(['#/title:enum'], array_map(fn ($e) => "{$e['pointer']}:{$e['code']}", $errors));
     }
+
     public function test_validate_value_null(): void {
         $describe = function (scalar_type $object): array {
             $errors = [];
@@ -196,5 +197,13 @@ final class scalar_type_test extends route_testcase {
 
         $this->expectException(invalid_parameter_exception::class);
         $object->validate_data('abcd');
+    }
+
+    public function test_constraints_in_openapi(): void {
+        $schema = (new scalar_type(type: param::TEXT, required: true, maxlength: 3, enum: ['abc', 'xyz']))
+            ->get_openapi_description(new specification());
+
+        $this->assertSame(3, $schema->maxLength);
+        $this->assertSame(['abc', 'xyz'], $schema->enum);
     }
 }

@@ -16,11 +16,11 @@
 
 namespace core\router\schema\objects;
 
+use core\exception\invalid_parameter_exception;
 use core\param;
 use core\router\schema\referenced_object;
 use core\router\schema\specification;
 use core\tests\router\route_testcase;
-use invalid_parameter_exception;
 
 /**
  * Tests for a scalar type.
@@ -161,5 +161,40 @@ final class scalar_type_test extends route_testcase {
     public function test_is_required(): void {
         $this->assertTrue((new scalar_type(param::ALPHA, required: true))->is_required());
         $this->assertFalse((new scalar_type(param::ALPHA))->is_required());
+    }
+
+    public function test_maxlength_and_enum(): void {
+        $object = new scalar_type(type: param::TEXT, maxlength: 3, enum: ['abc', 'xyz', 'toolong']);
+
+        $this->assertSame('abc', $object->validate_data('abc'));
+
+        $errors = [];
+        $object->validate_value('toolong', ['title'], $errors);
+        $this->assertSame(['#/title:maxlength'], array_map(fn ($e) => "{$e['pointer']}:{$e['code']}", $errors));
+
+        $errors = [];
+        $object->validate_value('foo', ['title'], $errors);
+        $this->assertSame(['#/title:enum'], array_map(fn ($e) => "{$e['pointer']}:{$e['code']}", $errors));
+    }
+    public function test_validate_value_null(): void {
+        $describe = function (scalar_type $object): array {
+            $errors = [];
+            $value = $object->validate_value(null, ['title'], $errors);
+            return [$value, array_map(fn ($e) => "{$e['pointer']}:{$e['code']}", $errors)];
+        };
+
+        $this->assertSame([null, []], $describe(new scalar_type(param::TEXT)));
+        $this->assertSame([null, []], $describe(new scalar_type(param::TEXT, required: true, nullable: true)));
+        $this->assertSame([null, ['#/title:missingfield']], $describe(new scalar_type(param::TEXT, required: true)));
+        $this->assertSame([null, ['#/title:invalidvalue']], $describe(new scalar_type(param::TEXT, nullable: false)));
+    }
+
+    public function test_maxlength_validation(): void {
+        $object = new scalar_type(param::TEXT, maxlength: 3);
+
+        $this->assertSame('abc', $object->validate_data('abc'));
+
+        $this->expectException(invalid_parameter_exception::class);
+        $object->validate_data('abcd');
     }
 }

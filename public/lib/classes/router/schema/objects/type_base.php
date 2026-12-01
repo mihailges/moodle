@@ -16,6 +16,9 @@
 
 namespace core\router\schema\objects;
 
+use core\exception\field_errors_exception;
+use core\exception\invalid_parameter_exception;
+use core\exception\unprocessable_entity_exception;
 use core\router\schema\openapi_base;
 use core\router\schema\specification;
 
@@ -93,9 +96,69 @@ abstract class type_base extends openapi_base {
     }
 
     /**
+     * Whether a value is required for this type.
+     *
+     * @return bool
+     */
+    public function is_required(): bool {
+        return false;
+    }
+
+    /**
      * Validate the data against the type.
      *
      * @param mixed $data
+     * @return mixed The validated data
+     * @throws unprocessable_entity_exception If the data is not valid, listing every problem found
      */
     abstract public function validate_data(mixed $data);
+
+    /**
+     * Validate a value which sits at a path in a larger request, adding every problem found to the list.
+     *
+     * Types which can find more than one problem override this. Others are validated with validate_data.
+     *
+     * @param mixed $data
+     * @param string[] $path The names leading to the value in the request, for example ['profile', 'city']
+     * @param array $errors The problem entries found so far, see field_errors_exception::error()
+     * @return mixed The validated data, or null if it was not valid
+     */
+    public function validate_value(mixed $data, array $path, array &$errors): mixed {
+        try {
+            return $this->validate_data($data);
+        } catch (field_errors_exception $e) {
+            array_push($errors, ...field_errors_exception::prefix_errors($e->errors, $path));
+        } catch (invalid_parameter_exception) {
+            $errors[] = $this->get_invalid_value_error($path);
+        }
+
+        return null;
+    }
+
+    /**
+     * Validate the data on its own, throwing an exception which lists every problem found.
+     *
+     * @param mixed $data
+     * @return mixed The validated data
+     * @throws unprocessable_entity_exception
+     */
+    protected function validate_as_root(mixed $data): mixed {
+        $errors = [];
+        $value = $this->validate_value($data, [], $errors);
+        if ($errors) {
+            throw new unprocessable_entity_exception($errors);
+        }
+
+        return $value;
+    }
+
+    /**
+     * Build the problem entry for a value of the wrong kind.
+     *
+     * @param string[] $path
+     * @return array{pointer: string, code: string, detail: string}
+     */
+    protected function get_invalid_value_error(array $path): array {
+        return field_errors_exception::error('invalidvalue', get_string('invalidvalue', 'error', implode('.', $path)), ...$path);
+    }
 }

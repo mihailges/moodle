@@ -16,6 +16,7 @@
 
 namespace core\router\schema\objects;
 
+use core\exception\invalid_parameter_exception;
 use core\param;
 use core\router\schema\specification;
 
@@ -65,29 +66,39 @@ class array_of_things extends type_base {
 
     #[\Override]
     public function validate_data(mixed $data) {
+        return $this->validate_as_root($data);
+    }
+
+    #[\Override]
+    public function validate_value(mixed $data, array $path, array &$errors): mixed {
         if (!is_array($data)) {
-            throw new \invalid_parameter_exception('Invalid data type, expected array.');
+            $errors[] = $this->get_invalid_value_error($path);
+            return null;
         }
 
         if ($this->thingtype === null) {
             return $data;
         }
 
-        if (is_a($this->thingtype, type_base::class)) {
-            $validator = fn ($value) => $this->thingtype->validate_data($value);
-        } else {
-            if (is_string($this->thingtype)) {
-                $param = param::from($this->thingtype);
-            } else {
-                $param = $this->thingtype;
+        $param = null;
+        if (!is_a($this->thingtype, type_base::class)) {
+            $param = is_string($this->thingtype) ? param::from($this->thingtype) : $this->thingtype;
+        }
+
+        foreach ($data as $key => $value) {
+            $itempath = [...$path, (string) $key];
+            if ($param === null) {
+                $this->thingtype->validate_value($value, $itempath, $errors);
+                continue;
             }
 
-            $validator = fn ($value) => $param->validate_param($value);
+            try {
+                $param->validate_param($value);
+            } catch (invalid_parameter_exception) {
+                $errors[] = $this->get_invalid_value_error($itempath);
+            }
         }
 
-        foreach ($data as $value) {
-            $validator($value);
-        }
         return $data;
     }
 }

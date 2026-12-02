@@ -33,6 +33,7 @@ class scalar_type extends type_base {
      * @param param $type The Moodle PARAM_ type
      * @param bool $required Whether the value is required or not
      * @param mixed $default The value used if none was supplied (request bodies only)
+     * @param bool|null $nullable Whether null is a valid value. When not set, null is valid if the value is not required.
      * @param mixed[] ...$extra
      */
     public function __construct(
@@ -42,6 +43,8 @@ class scalar_type extends type_base {
         protected bool $required = false,
         /** @var mixed $default The value used if none was supplied (request bodies only) */
         protected mixed $default = null,
+        /** @var bool|null Whether null is a valid value, or null to derive it from $required */
+        protected ?bool $nullable = null,
         ...$extra,
     ) {
         parent::__construct(...$extra);
@@ -52,14 +55,31 @@ class scalar_type extends type_base {
         specification $api,
         ?string $path = null,
     ): ?\stdClass {
-        return $this->get_schema_from_type($this->type);
+        $data = $this->get_schema_from_type($this->type);
+
+        if ($this->is_nullable()) {
+            $data->type = [$data->type, 'null'];
+        }
+
+        return $data;
+    }
+
+    /**
+     * Whether null is a valid value.
+     *
+     * A value which is not required is nullable unless this was set explicitly, which also allows a required value to be null.
+     *
+     * @return bool
+     */
+    public function is_nullable(): bool {
+        return $this->nullable ?? !$this->required;
     }
 
     #[\Override]
     public function validate_data(mixed $data) {
         return $this->type->validate_param(
             param: $data,
-            allownull: $this->required ? NULL_NOT_ALLOWED : NULL_ALLOWED,
+            allownull: $this->is_nullable() ? NULL_ALLOWED : NULL_NOT_ALLOWED,
         );
     }
 }

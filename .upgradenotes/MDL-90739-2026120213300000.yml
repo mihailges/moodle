@@ -1,0 +1,9 @@
+issueNumber: MDL-90739
+notes:
+  core:
+    - message: >
+        Scalar types that are not required are now described as nullable in
+        the generated OpenAPI schema (for example `["integer", "null"]`).
+        The new `nullable` option on `\core\router\schema\objects\scalar_type`
+        overrides this, and also allows a required value to be null.
+      type: changed

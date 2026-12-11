@@ -1,0 +1,7 @@
+import{useContext as m,useEffect as c}from"react";import{useController as g,useFormContext as F}from"react-hook-form";import{FormContext as p}from"./formContext";/**
+ * The hook which connects a field to its form.
+ *
+ * @module     core/forms/core/formField
+ * @copyright  2026 Mihail Geshoski <mihailgesoski@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */const l=()=>{const e=m(p);if(e===null)throw new Error("A form field must be used inside a ReForm");return e},a=(e,o,n)=>{const{registry:r}=e;c(()=>(r.add(o),()=>{r.remove(o),n?.(o)}),[r,o,n])},f=(e,o,n,r)=>{const t=`${e.id}_field_${o.replaceAll(/\W+/gu,"_")}`,i=`${t}_error`,s=[r,n?i:void 0].filter(Boolean).join(" "),d={};return n&&(d["aria-invalid"]=!0),s!==""&&(d["aria-describedby"]=s),{id:t,inputProps:d,errorProps:{id:i}}},b=(e,{defaultValue:o,describedBy:n}={})=>{const r=l(),{register:t,unregister:i,getFieldState:s,formState:d}=F();a(r,e,i);const{error:u}=s(e,d);return{registration:t(e,{value:o}),invalid:u!==void 0,message:u?.message,...f(r,e,u!==void 0,n)}},y=(e,{defaultValue:o,describedBy:n}={})=>{const r=l(),{field:t,fieldState:i}=g({name:e,defaultValue:o,shouldUnregister:!0});return a(r,e),{value:t.value,onChange(s){t.onChange(s)},onBlur:t.onBlur,name:t.name,ref:t.ref,invalid:i.error!==void 0,message:i.error?.message,...f(r,e,i.error!==void 0,n)}};export{y as useControlledFormField,b as useFormField};

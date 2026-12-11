@@ -21,4 +21,5 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+export {useFormField, type FormFieldOptions} from './forms/core/formField';
 export {FormValidationError, isFormValidationError} from './forms/core/FormValidationError';

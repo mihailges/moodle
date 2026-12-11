@@ -5,9 +5,11 @@
  * @copyright  2026 Mihail Geshoski <mihailgesoski@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { useFormField } from "./forms/core/formField";
 import { FormValidationError, isFormValidationError } from "./forms/core/FormValidationError";
 export {
   FormValidationError,
-  isFormValidationError
+  isFormValidationError,
+  useFormField
 };
 //# sourceMappingURL=forms.dev.js.map

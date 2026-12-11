@@ -1,0 +1,236 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Tests for core/forms MoodleForm: loading, saving and the display of server errors.
+ *
+ * @copyright  2026 Mihail Geshoski <mihailgesoski@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {render as renderUi, screen, waitFor, fireEvent, act} from '@testing-library/react';
+import {MoodleForm, FormValidationError, useFormField} from '@moodle/lms/core/forms';
+
+// @moodlehq/design-system is ESM only; stand in minimal markup for the Button.
+jest.mock('@moodlehq/design-system', () => ({
+    Button: ({label, variant, ...rest}: any) => <button {...rest}>{label}</button>,
+}), {virtual: true});
+
+// The only field of these tests: the real fields are not part of the container.
+const TestField = ({name, label}: {name: string; label: string}) => {
+    const {registration, invalid, message, inputProps, errorProps} = useFormField(name, {defaultValue: ''});
+    return (
+        <div>
+            <label htmlFor={name}>{label}</label>
+            <input id={name} {...registration} {...inputProps} />
+            {invalid && <span {...errorProps}>{message}</span>}
+        </div>
+    );
+};
+
+type Values = {name: string; email: string};
+
+const render = async(ui: React.ReactElement) => {
+    await act(async() => {
+        renderUi(ui);
+    });
+};
+const type = (el: HTMLElement, value: string) => fireEvent.change(el, {target: {value}});
+const save = async() => {
+    await act(async() => {
+        fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+    });
+};
+
+const renderForm = async(props: Record<string, unknown> = {}) => {
+    await render(
+        <MoodleForm<Values> {...(props as any)}>
+            <TestField name="name" label="Name" />
+            <TestField name="email" label="Email" />
+        </MoodleForm>,
+    );
+};
+
+const httpError = (status: number, message: string) => Object.assign(new Error(message), {status});
+
+describe('core/forms MoodleForm', () => {
+    beforeEach(() => {
+        mockString('save', 'core', 'Save');
+        mockString('cancel', 'core', 'Cancel');
+        mockString('loading', 'core', 'Loading');
+        mockString('changessaved', 'core', 'Changes saved');
+        mockString('unknownerror', 'core', 'Unknown error');
+        mockString('accessdenied', 'admin', 'Access denied');
+    });
+
+    it('shows nothing until the language strings have loaded', async() => {
+        mockPendingString('save', 'core');
+        await renderForm({submit: {action: jest.fn()}});
+        expect(screen.queryByRole('button')).toBeNull();
+        expect(screen.queryByLabelText('Name')).toBeNull();
+    });
+
+    it('shows an announced loading state, then the loaded record', async() => {
+        let resolve: (value: unknown) => void = () => undefined;
+        const load = jest.fn(async() => new Promise((r) => {
+            resolve = r;
+        }));
+        await renderForm({load});
+        expect(screen.getByRole('status').textContent).toBe('Loading');
+
+        await act(async() => resolve({name: 'loaded', email: ''}));
+        expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('loaded');
+    });
+
+    it('shows an alert when the record cannot be loaded', async() => {
+        await renderForm({load: async() => Promise.reject(httpError(403, 'No'))});
+        expect(screen.getByRole('alert').textContent).toBe('Access denied');
+
+        await renderForm({load: async() => Promise.reject(new Error('Gone'))});
+        expect(screen.getAllByRole('alert').map((a) => a.textContent)).toContain('Gone');
+    });
+
+    it('submits the whole form, converted by toPayload, and reports success', async() => {
+        const action = jest.fn(async() => Promise.resolve({name: 'new', email: 'b'}));
+        const onSuccess = jest.fn();
+        await renderForm({
+            load: async() => ({name: 'a', email: 'b'}),
+            submit: {action, onSuccess},
+            toForm: (p: Values) => p,
+            toPayload: ({name}: Values) => ({name}),
+        });
+        type(screen.getByLabelText('Name'), 'new');
+        await save();
+
+        expect(action).toHaveBeenCalledWith({name: 'new'});
+        expect(onSuccess).toHaveBeenCalledWith({name: 'new', email: 'b'});
+        expect(screen.getByRole('status').textContent).toBe('Changes saved');
+    });
+
+    it('starts the next change from the saved record of an edit form only', async() => {
+        const action = jest.fn(async() => Promise.resolve({name: 'saved', email: ''}));
+        await renderForm({load: async() => ({name: 'a', email: ''}), submit: {action}});
+        await save();
+        expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('saved');
+    });
+
+    it('keeps what was entered after a create form is saved', async() => {
+        const action = jest.fn(async() => Promise.resolve({name: 'server', email: ''}));
+        await renderForm({submit: {action}});
+        type(screen.getByLabelText('Name'), 'typed');
+        await save();
+
+        expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('typed');
+    });
+
+    it('converts the loaded record with toForm', async() => {
+        await renderForm({
+            load: async() => ({fullname: 'Ada', mail: 'ada@example.com'}),
+            toForm: (p: {fullname: string; mail: string}) => ({name: p.fullname, email: p.mail}),
+        });
+
+        expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Ada');
+        expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('ada@example.com');
+    });
+
+    it('announces the save until the form is changed again', async() => {
+        await renderForm({submit: {action: jest.fn(async() => Promise.resolve({}))}, load: async() => ({name: '', email: ''})});
+        await save();
+        expect(screen.getByRole('status').textContent).toBe('Changes saved');
+
+        type(screen.getByLabelText('Name'), 'more');
+        await waitFor(() => expect(screen.getByRole('status').textContent).toBe(''));
+    });
+
+    it('does not save again while a save is running', async() => {
+        let resolve: (value: unknown) => void = () => undefined;
+        const action = jest.fn(async() => new Promise((r) => {
+            resolve = r;
+        }));
+        await renderForm({submit: {action}});
+        await save();
+        await save();
+        expect(action).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('button', {name: 'Save'}).getAttribute('aria-disabled')).toBe('true');
+
+        await act(async() => resolve({}));
+    });
+
+    it('places a 422 on its field, mapping the path, and focuses the field', async() => {
+        const action = jest.fn(async() => Promise.reject(new FormValidationError({'user.mail': ['Invalid email']})));
+        await renderForm({submit: {action}, mapErrorPath: (path: string) => path.replace('user.mail', 'email')});
+        await save();
+
+        const input = screen.getByLabelText('Email');
+        expect(screen.getByRole('alert').textContent).toBe('Invalid email');
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(input.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id);
+        await waitFor(() => expect(document.activeElement).toBe(input));
+    });
+
+    it('lists every error which is on no field, and the errors of the form', async() => {
+        const action = jest.fn(async() => Promise.reject(new FormValidationError(
+            {unknown: ['First'], other: ['Second']},
+            ['Whole form'],
+        )));
+        await renderForm({submit: {action}});
+        await save();
+
+        const text = screen.getByRole('alert').textContent;
+        expect(text).toContain('Whole form');
+        expect(text).toContain('First');
+        expect(text).toContain('Second');
+    });
+
+    it('shows the message of other failures, and a permission message for a 403', async() => {
+        const action = jest.fn()
+            .mockRejectedValueOnce(httpError(500, 'Server broke'))
+            .mockRejectedValueOnce(httpError(400, 'Bad request'))
+            .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+            .mockRejectedValueOnce('not an error')
+            .mockRejectedValueOnce(httpError(403, 'Forbidden'));
+        await renderForm({submit: {action}});
+
+        await save();
+        expect(screen.getByRole('alert').textContent).toBe('Server broke');
+        await save();
+        expect(screen.getByRole('alert').textContent).toBe('Bad request');
+        await save();
+        expect(screen.getByRole('alert').textContent).toBe('Failed to fetch');
+        await save();
+        expect(screen.getByRole('alert').textContent).toBe('Unknown error');
+        await save();
+        expect(screen.getByRole('alert').textContent).toBe('Access denied');
+    });
+
+    it('clears the errors of a previous attempt on the next save', async() => {
+        const action = jest.fn()
+            .mockRejectedValueOnce(httpError(500, 'Server broke'))
+            .mockResolvedValueOnce({});
+        await renderForm({submit: {action}});
+
+        await save();
+        await save();
+        expect(screen.queryByText('Server broke')).toBeNull();
+    });
+
+    it('calls the cancel action', async() => {
+        const cancel = jest.fn();
+        await renderForm({submit: {action: jest.fn()}, cancel: {action: cancel}});
+        fireEvent.click(screen.getByRole('button', {name: 'Cancel'}));
+
+        expect(cancel).toHaveBeenCalledTimes(1);
+    });
+});

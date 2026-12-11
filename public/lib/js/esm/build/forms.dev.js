@@ -5,10 +5,12 @@
  * @copyright  2026 Mihail Geshoski <mihailgesoski@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { MoodleForm } from "./forms/core/MoodleForm";
 import { useFormField } from "./forms/core/formField";
 import { FormValidationError, isFormValidationError } from "./forms/core/FormValidationError";
 export {
   FormValidationError,
+  MoodleForm,
   isFormValidationError,
   useFormField
 };

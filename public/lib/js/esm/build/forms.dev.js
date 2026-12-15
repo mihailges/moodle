@@ -9,11 +9,13 @@ import { MoodleForm } from "./forms/core/MoodleForm";
 import { useFormField } from "./forms/core/formField";
 import { FormValidationError, isFormValidationError } from "./forms/core/FormValidationError";
 import { FormRequestError } from "./forms/core/FormRequestError";
+import { sendFormEndpointRequest } from "./forms/core/formEndpointRequest";
 export {
   FormRequestError,
   FormValidationError,
   MoodleForm,
   isFormValidationError,
+  sendFormEndpointRequest,
   useFormField
 };
 //# sourceMappingURL=forms.dev.js.map

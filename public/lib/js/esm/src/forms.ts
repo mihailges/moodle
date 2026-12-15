@@ -31,3 +31,4 @@ export {
 export {FormValidationError, isFormValidationError} from './forms/core/FormValidationError';
 export type {FieldErrorResolver} from './forms/core/FieldRegistry';
 export {FormRequestError} from './forms/core/FormRequestError';
+export {sendFormEndpointRequest, type SaveMethod} from './forms/core/formEndpointRequest';

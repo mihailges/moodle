@@ -30,3 +30,4 @@ export {
 } from './forms/core/formField';
 export {FormValidationError, isFormValidationError} from './forms/core/FormValidationError';
 export type {FieldErrorResolver} from './forms/core/FieldRegistry';
+export {FormRequestError} from './forms/core/FormRequestError';

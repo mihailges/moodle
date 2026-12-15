@@ -24,3 +24,4 @@
 export {MoodleForm, type MoodleFormProps, type FormSubmit} from './forms/core/MoodleForm';
 export {useFormField, type FormFieldOptions} from './forms/core/formField';
 export {FormValidationError, isFormValidationError} from './forms/core/FormValidationError';
+export {FormRequestError} from './forms/core/FormRequestError';

@@ -25,6 +25,7 @@ import {
     Suspense,
     use,
     useEffect,
+    useId,
     useRef,
     useState,
     type MouseEvent,
@@ -38,7 +39,7 @@ import {
 } from 'react-hook-form';
 import {Button} from '@moodlehq/design-system';
 import {FieldRegistry} from './FieldRegistry';
-import {FieldRegistryContext} from './formContext';
+import {FormContext} from './formContext';
 import {isFormValidationError} from './FormValidationError';
 import String from '@moodle/lms/core/String';
 import {getString} from '@moodle/lms/core/stringUtils';
@@ -128,6 +129,38 @@ function identity<T>(value: T): T {
 }
 
 /**
+ * Whether the value is an object with named properties, not an array or a class instance.
+ *
+ * @param value Any value.
+ * @returns True for a plain object.
+ */
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
+
+/**
+ * Lays what a save returned over the values which were saved. A save which returns only part of the record,
+ * such as its ID, keeps the other values.
+ *
+ * @param base The values which were saved.
+ * @param patch The values which the save returned. Properties which are undefined are ignored.
+ * @returns The merged values.
+ */
+const mergeValues = (base: unknown, patch: unknown): unknown => {
+    if (!isPlainObject(base) || !isPlainObject(patch)) {
+        return patch ?? base;
+    }
+
+    const merged: Record<string, unknown> = {...base};
+    for (const [key, value] of Object.entries(patch)) {
+        if (value !== undefined) {
+            merged[key] = mergeValues(base[key], value);
+        }
+    }
+
+    return merged;
+};
+
+/**
  * Renders a form from its fields (children) and owns the shared work: loading, saving and showing server errors.
  *
  * This is experimental: it is internal and has no backwards compatibility promise.
@@ -141,7 +174,9 @@ export function MoodleForm<V extends FieldValues, P = V, S = P>(props: MoodleFor
     const toForm = props.toForm ?? identity as unknown as (payload: P) => V;
     const toPayload = props.toPayload ?? identity as unknown as (values: V) => P;
     const form = useForm<V>({mode: 'onTouched'});
-    const {reset, setError, setFocus, handleSubmit, formState: {isSubmitting, isDirty}} = form;
+    const {reset, setError, setFocus, handleSubmit, watch, formState: {isSubmitting}} = form;
+    const formId = useId();
+    const formElement = useRef<HTMLFormElement>(null);
 
     const registry = useRef(new FieldRegistry()).current;
     const [status, setStatus] = useState<Status>(load === undefined ? 'ready' : 'loading');
@@ -188,11 +223,17 @@ export function MoodleForm<V extends FieldValues, P = V, S = P>(props: MoodleFor
     }, []);
 
     // The message of a saved form no longer applies once the user changes it again.
+    // A form which creates a record is dirty from its first edit, so only a change made by the user counts.
     useEffect(() => {
-        if (isDirty) {
-            setSaved(false);
-        }
-    }, [isDirty]);
+        const subscription = watch((_values, {type}) => {
+            if (type === 'change') {
+                setSaved(false);
+            }
+        });
+        return () => {
+            subscription.unsubscribe();
+        };
+    }, [watch]);
 
     if (status === 'loading') {
         return <p role='status'><String identifier='loading' /></p>;
@@ -216,7 +257,7 @@ export function MoodleForm<V extends FieldValues, P = V, S = P>(props: MoodleFor
             // The saved record becomes the clean baseline of a form which edits one.
             // A form which creates one keeps what was entered, so saving again does not look like an edit.
             if (load !== undefined) {
-                reset(result === undefined || result === null ? values : toForm(result as unknown as P));
+                reset(result === undefined || result === null ? values : mergeValues(values, toForm(result as unknown as P)) as V);
             }
 
             setSaved(true);
@@ -229,20 +270,25 @@ export function MoodleForm<V extends FieldValues, P = V, S = P>(props: MoodleFor
 
             // An error on no registered field must not be lost, so it is listed with the form's errors.
             const unmatched = [...error.formErrors];
-            let firstField: Path<V> | undefined;
+            const invalidFields = new Set<string>();
             for (const [path, messages] of Object.entries(error.fieldErrors)) {
                 const field = registry.resolve(mapErrorPath(path)) as Path<V> | null;
                 if (field === null) {
                     unmatched.push(...messages);
                 } else {
                     setError(field, {type: 'server', message: messages.join(' ')});
-                    firstField ??= field;
+                    invalidFields.add(field);
                 }
             }
 
             setErrors(unmatched);
-            if (firstField !== undefined) {
-                setFocus(firstField);
+            // The first invalid field of the form gets the focus, whatever the order of the server's errors.
+            const firstInDocument = [...formElement.current?.elements ?? []]
+                .find(element => invalidFields.has((element as HTMLInputElement).name));
+            if (firstInDocument instanceof HTMLElement) {
+                firstInDocument.focus();
+            } else if (invalidFields.size > 0) {
+                setFocus([...invalidFields][0] as Path<V>);
             }
         } finally {
             saving.current = false;
@@ -251,8 +297,9 @@ export function MoodleForm<V extends FieldValues, P = V, S = P>(props: MoodleFor
 
     return (
         <FormProvider {...form}>
-            <FieldRegistryContext.Provider value={registry}>
+            <FormContext.Provider value={{registry, id: formId}}>
                 <form
+                    ref={formElement}
                     className='mform'
                     noValidate
                     onSubmit={event => {
@@ -293,7 +340,7 @@ export function MoodleForm<V extends FieldValues, P = V, S = P>(props: MoodleFor
                         </Suspense>
                     )}
                 </form>
-            </FieldRegistryContext.Provider>
+            </FormContext.Provider>
         </FormProvider>
     );
 }

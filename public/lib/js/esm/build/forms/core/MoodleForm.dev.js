@@ -12,6 +12,7 @@ import {
   Suspense,
   use,
   useEffect,
+  useId,
   useRef,
   useState
 } from "react";
@@ -21,7 +22,7 @@ import {
 } from "react-hook-form";
 import { Button } from "@moodlehq/design-system";
 import { FieldRegistry } from "./FieldRegistry";
-import { FieldRegistryContext } from "./formContext";
+import { FormContext } from "./formContext";
 import { isFormValidationError } from "./FormValidationError";
 import String from "@moodle/lms/core/String";
 import { getString } from "@moodle/lms/core/stringUtils";
@@ -34,7 +35,7 @@ const describeFailure = /* @__PURE__ */ __name(async (error) => {
 function FormButton({ label, identifier, ...rest }) {
   return /* @__PURE__ */ jsxDEV(Button, { label: label ?? use(getString(identifier)), ...rest }, void 0, false, {
     fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-    lineNumber: 117,
+    lineNumber: 118,
     columnNumber: 12
   }, this);
 }
@@ -43,12 +44,27 @@ function identity(value) {
   return value;
 }
 __name(identity, "identity");
+const isPlainObject = /* @__PURE__ */ __name((value) => typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype, "isPlainObject");
+const mergeValues = /* @__PURE__ */ __name((base, patch) => {
+  if (!isPlainObject(base) || !isPlainObject(patch)) {
+    return patch ?? base;
+  }
+  const merged = { ...base };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value !== void 0) {
+      merged[key] = mergeValues(base[key], value);
+    }
+  }
+  return merged;
+}, "mergeValues");
 function MoodleForm(props) {
   const { load, submit, cancel, mapErrorPath = identity, children } = props;
   const toForm = props.toForm ?? identity;
   const toPayload = props.toPayload ?? identity;
   const form = useForm({ mode: "onTouched" });
-  const { reset, setError, setFocus, handleSubmit, formState: { isSubmitting, isDirty } } = form;
+  const { reset, setError, setFocus, handleSubmit, watch, formState: { isSubmitting } } = form;
+  const formId = useId();
+  const formElement = useRef(null);
   const registry = useRef(new FieldRegistry()).current;
   const [status, setStatus] = useState(load === void 0 ? "ready" : "loading");
   const [errors, setErrors] = useState([]);
@@ -82,25 +98,30 @@ function MoodleForm(props) {
     };
   }, []);
   useEffect(() => {
-    if (isDirty) {
-      setSaved(false);
-    }
-  }, [isDirty]);
+    const subscription = watch((_values, { type }) => {
+      if (type === "change") {
+        setSaved(false);
+      }
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [watch]);
   if (status === "loading") {
     return /* @__PURE__ */ jsxDEV("p", { role: "status", children: /* @__PURE__ */ jsxDEV(String, { identifier: "loading" }, void 0, false, {
       fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-      lineNumber: 198,
+      lineNumber: 239,
       columnNumber: 33
     }, this) }, void 0, false, {
       fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-      lineNumber: 198,
+      lineNumber: 239,
       columnNumber: 16
     }, this);
   }
   if (status === "loadfailed") {
     return /* @__PURE__ */ jsxDEV("div", { role: "alert", className: "alert alert-danger", children: errors[0] }, void 0, false, {
       fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-      lineNumber: 202,
+      lineNumber: 243,
       columnNumber: 16
     }, this);
   }
@@ -114,7 +135,7 @@ function MoodleForm(props) {
     try {
       const result = await submit.action(toPayload(values));
       if (load !== void 0) {
-        reset(result === void 0 || result === null ? values : toForm(result));
+        reset(result === void 0 || result === null ? values : mergeValues(values, toForm(result)));
       }
       setSaved(true);
       submit.onSuccess?.(result);
@@ -124,27 +145,31 @@ function MoodleForm(props) {
         return;
       }
       const unmatched = [...error.formErrors];
-      let firstField;
+      const invalidFields = /* @__PURE__ */ new Set();
       for (const [path, messages] of Object.entries(error.fieldErrors)) {
         const field = registry.resolve(mapErrorPath(path));
         if (field === null) {
           unmatched.push(...messages);
         } else {
           setError(field, { type: "server", message: messages.join(" ") });
-          firstField ??= field;
+          invalidFields.add(field);
         }
       }
       setErrors(unmatched);
-      if (firstField !== void 0) {
-        setFocus(firstField);
+      const firstInDocument = [...formElement.current?.elements ?? []].find((element) => invalidFields.has(element.name));
+      if (firstInDocument instanceof HTMLElement) {
+        firstInDocument.focus();
+      } else if (invalidFields.size > 0) {
+        setFocus([...invalidFields][0]);
       }
     } finally {
       saving.current = false;
     }
   }, "onSubmit");
-  return /* @__PURE__ */ jsxDEV(FormProvider, { ...form, children: /* @__PURE__ */ jsxDEV(FieldRegistryContext.Provider, { value: registry, children: /* @__PURE__ */ jsxDEV(
+  return /* @__PURE__ */ jsxDEV(FormProvider, { ...form, children: /* @__PURE__ */ jsxDEV(FormContext.Provider, { value: { registry, id: formId }, children: /* @__PURE__ */ jsxDEV(
     "form",
     {
+      ref: formElement,
       className: "mform",
       noValidate: true,
       onSubmit: (event) => {
@@ -153,21 +178,21 @@ function MoodleForm(props) {
       children: [
         errors.length > 0 && /* @__PURE__ */ jsxDEV("div", { role: "alert", className: "alert alert-danger", children: errors.map((message, index) => /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: message }, index, false, {
           fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-          lineNumber: 264,
+          lineNumber: 311,
           columnNumber: 61
         }, this)) }, void 0, false, {
           fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-          lineNumber: 263,
+          lineNumber: 310,
           columnNumber: 25
         }, this),
         children,
         /* @__PURE__ */ jsxDEV("div", { role: "status", className: "visually-hidden", children: saved && /* @__PURE__ */ jsxDEV(String, { identifier: "changessaved" }, void 0, false, {
           fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-          lineNumber: 268,
+          lineNumber: 315,
           columnNumber: 78
         }, this) }, void 0, false, {
           fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-          lineNumber: 268,
+          lineNumber: 315,
           columnNumber: 21
         }, this),
         (submit !== void 0 || cancel !== void 0) && /* @__PURE__ */ jsxDEV(Suspense, { fallback: null, children: /* @__PURE__ */ jsxDEV("div", { className: "d-flex gap-2 mt-4", children: [
@@ -189,7 +214,7 @@ function MoodleForm(props) {
             false,
             {
               fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-              lineNumber: 273,
+              lineNumber: 320,
               columnNumber: 37
             },
             this
@@ -197,16 +222,16 @@ function MoodleForm(props) {
           cancel && // Without a label, FormButton shows the Cancel string.
           /* @__PURE__ */ jsxDEV(FormButton, { type: "button", identifier: "cancel", label: cancel.label, onClick: cancel.action }, void 0, false, {
             fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-            lineNumber: 290,
+            lineNumber: 337,
             columnNumber: 37
           }, this)
         ] }, void 0, true, {
           fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-          lineNumber: 271,
+          lineNumber: 318,
           columnNumber: 29
         }, this) }, void 0, false, {
           fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-          lineNumber: 270,
+          lineNumber: 317,
           columnNumber: 25
         }, this)
       ]
@@ -215,17 +240,17 @@ function MoodleForm(props) {
     true,
     {
       fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-      lineNumber: 255,
+      lineNumber: 301,
       columnNumber: 17
     },
     this
   ) }, void 0, false, {
     fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-    lineNumber: 254,
+    lineNumber: 300,
     columnNumber: 13
   }, this) }, void 0, false, {
     fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-    lineNumber: 253,
+    lineNumber: 299,
     columnNumber: 9
   }, this);
 }

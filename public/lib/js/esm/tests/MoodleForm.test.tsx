@@ -20,6 +20,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {useState} from 'react';
 import {render as renderUi, screen, waitFor, fireEvent, act} from '@testing-library/react';
 import {MoodleForm, FormValidationError, useFormField} from '@moodle/lms/core/forms';
 
@@ -233,5 +234,95 @@ describe('core/forms MoodleForm', () => {
         fireEvent.click(screen.getByRole('button', {name: 'Cancel'}));
 
         expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops announcing the save of a create form when the user changes it', async() => {
+        await renderForm({submit: {action: jest.fn(async() => Promise.resolve({}))}});
+        type(screen.getByLabelText('Name'), 'first');
+        await save();
+        expect(screen.getByRole('status').textContent).toBe('Changes saved');
+
+        type(screen.getByLabelText('Name'), 'second');
+        await waitFor(() => expect(screen.getByRole('status').textContent).toBe(''));
+    });
+
+    it('focuses the first invalid field of the form, not the first the server lists', async() => {
+        const action = jest.fn(async() => Promise.reject(new FormValidationError({email: ['Bad'], name: ['Bad']})));
+        await renderForm({submit: {action}});
+        await save();
+
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Name')));
+    });
+
+    it('gives the fields of two forms with the same names different ids', async() => {
+        const action = jest.fn(async() => Promise.reject(new FormValidationError({name: ['Bad']})));
+        await render(
+            <>
+                <MoodleForm<Values> submit={{action, label: 'First'}}><TestField name="name" label="Name" /></MoodleForm>
+                <MoodleForm<Values> submit={{action, label: 'Second'}}><TestField name="name" label="Name" /></MoodleForm>
+            </>,
+        );
+        await act(async() => {
+            fireEvent.click(screen.getByRole('button', {name: 'First'}));
+        });
+        await act(async() => {
+            fireEvent.click(screen.getByRole('button', {name: 'Second'}));
+        });
+
+        const [first, second] = screen.getAllByRole('alert');
+        expect(first.id).not.toBe(second.id);
+    });
+
+    it('does not submit a field which was removed from the form', async() => {
+        const action = jest.fn(async() => Promise.resolve({}));
+        const Conditional = () => {
+            const [shown, setShown] = useState(true);
+            return (
+                <>
+                    {shown && <TestField name="email" label="Email" />}
+                    <button type="button" onClick={() => setShown(false)}>Remove</button>
+                </>
+            );
+        };
+        await render(<MoodleForm<Values> submit={{action}}><TestField name="name" label="Name" /><Conditional /></MoodleForm>);
+        type(screen.getByLabelText('Email'), 'gone@example.com');
+        fireEvent.click(screen.getByRole('button', {name: 'Remove'}));
+        await save();
+
+        expect(action).toHaveBeenCalledWith({name: ''});
+    });
+
+    it('keeps the values of an edit form when the save returns only part of the record', async() => {
+        const action = jest.fn(async() => Promise.resolve({id: 12}));
+        await renderForm({load: async() => ({name: 'Ada', email: 'ada@example.com'}), submit: {action}});
+        await save();
+
+        expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Ada');
+        expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('ada@example.com');
+    });
+
+    it('keeps the hint of a field when its error is shown', async() => {
+        const Hinted = () => {
+            const {registration, invalid, message, inputProps, errorProps} = useFormField('name', {describedBy: 'hint'});
+            return (
+                <>
+                    <input aria-label="Name" {...registration} {...inputProps} />
+                    <span id="hint">Hint</span>
+                    {invalid && <span {...errorProps}>{message}</span>}
+                </>
+            );
+        };
+        const action = jest.fn(async() => Promise.reject(new FormValidationError({name: ['Bad']})));
+        await render(<MoodleForm<Values> submit={{action}}><Hinted /></MoodleForm>);
+        expect(screen.getByLabelText('Name').getAttribute('aria-describedby')).toBe('hint');
+
+        await save();
+        expect(screen.getByLabelText('Name').getAttribute('aria-describedby')).toBe(`hint ${screen.getByRole('alert').id}`);
+    });
+
+    it('rejects a field outside a MoodleForm', () => {
+        const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        expect(() => renderUi(<TestField name="name" label="Name" />)).toThrow('inside a MoodleForm');
+        error.mockRestore();
     });
 });

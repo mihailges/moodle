@@ -16,7 +16,7 @@
 /**
  * The form container of the Moodle forms system.
  *
- * @module     core/forms/core/MoodleForm
+ * @module     core/forms/core/ReForm
  * @copyright  2026 Mihail Geshoski <mihailgesoski@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -55,11 +55,11 @@ export type FormSubmit<P, S> = {
 };
 
 /**
- * The props of MoodleForm.
+ * The props of ReForm.
  *
  * V is the shape of the form values, P of the payload which is loaded and saved, and S of the saved record.
  */
-export type MoodleFormProps<V extends FieldValues, P, S> = {
+export type ReFormProps<V extends FieldValues, P, S> = {
     /** Loads the record a form edits. The form shows loading, then starts from the record. */
     load?: () => Promise<P>;
     /** The submit button. Without it the form has no submit button. */
@@ -168,7 +168,7 @@ const mergeValues = (base: unknown, patch: unknown): unknown => {
  * @param props The load, submit and cancel behaviour, the value mappers, and the fields of the form.
  * @returns The form, or its loading or load failure state.
  */
-export function MoodleForm<V extends FieldValues, P = V, S = P>(props: MoodleFormProps<V, P, S>) {
+export function ReForm<V extends FieldValues, P = V, S = P>(props: ReFormProps<V, P, S>) {
     const {load, submit, cancel, mapErrorPath = identity, children} = props;
     // Without converters the form values and the payload have the same shape, which the types cannot express.
     const toForm = props.toForm ?? identity as unknown as (payload: P) => V;
@@ -183,6 +183,8 @@ export function MoodleForm<V extends FieldValues, P = V, S = P>(props: MoodleFor
     // The messages of a failed load or save which belong to no field.
     const [errors, setErrors] = useState<string[]>([]);
     const [saved, setSaved] = useState(false);
+    // How many fields the last failed submit found invalid, announced once with the form's errors.
+    const [invalidCount, setInvalidCount] = useState(0);
     const saving = useRef(false);
 
     useEffect(() => {
@@ -251,6 +253,7 @@ export function MoodleForm<V extends FieldValues, P = V, S = P>(props: MoodleFor
 
         saving.current = true;
         setErrors([]);
+        setInvalidCount(0);
         setSaved(false);
         try {
             const result = await submit.action(toPayload(values));
@@ -282,6 +285,7 @@ export function MoodleForm<V extends FieldValues, P = V, S = P>(props: MoodleFor
             }
 
             setErrors(unmatched);
+            setInvalidCount(invalidFields.size);
             // The first invalid field of the form gets the focus, whatever the order of the server's errors.
             const firstInDocument = [...formElement.current?.elements ?? []]
                 .find(element => invalidFields.has((element as HTMLInputElement).name));
@@ -306,8 +310,11 @@ export function MoodleForm<V extends FieldValues, P = V, S = P>(props: MoodleFor
                         void handleSubmit(onSubmit)(event);
                     }}
                 >
-                    {errors.length > 0 && (
+                    {(errors.length > 0 || invalidCount > 0) && (
                         <div role='alert' className='alert alert-danger'>
+                            {invalidCount > 0 && (
+                                <p className='mb-0'><String identifier='errorsinform' component='form' params={invalidCount} /></p>
+                            )}
                             {errors.map((message, index) => <p key={index} className='mb-0'>{message}</p>)}
                         </div>
                     )}

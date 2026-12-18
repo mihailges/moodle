@@ -4,7 +4,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
 /**
  * The form container of the Moodle forms system.
  *
- * @module     core/forms/core/MoodleForm
+ * @module     core/forms/core/ReForm
  * @copyright  2026 Mihail Geshoski <mihailgesoski@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -34,7 +34,7 @@ const describeFailure = /* @__PURE__ */ __name(async (error) => {
 }, "describeFailure");
 function FormButton({ label, identifier, ...rest }) {
   return /* @__PURE__ */ jsxDEV(Button, { label: label ?? use(getString(identifier)), ...rest }, void 0, false, {
-    fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
+    fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
     lineNumber: 118,
     columnNumber: 12
   }, this);
@@ -57,7 +57,7 @@ const mergeValues = /* @__PURE__ */ __name((base, patch) => {
   }
   return merged;
 }, "mergeValues");
-function MoodleForm(props) {
+function ReForm(props) {
   const { load, submit, cancel, mapErrorPath = identity, children } = props;
   const toForm = props.toForm ?? identity;
   const toPayload = props.toPayload ?? identity;
@@ -69,6 +69,7 @@ function MoodleForm(props) {
   const [status, setStatus] = useState(load === void 0 ? "ready" : "loading");
   const [errors, setErrors] = useState([]);
   const [saved, setSaved] = useState(false);
+  const [invalidCount, setInvalidCount] = useState(0);
   const saving = useRef(false);
   useEffect(() => {
     if (load === void 0) {
@@ -109,19 +110,19 @@ function MoodleForm(props) {
   }, [watch]);
   if (status === "loading") {
     return /* @__PURE__ */ jsxDEV("p", { role: "status", children: /* @__PURE__ */ jsxDEV(String, { identifier: "loading" }, void 0, false, {
-      fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-      lineNumber: 239,
+      fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+      lineNumber: 241,
       columnNumber: 33
     }, this) }, void 0, false, {
-      fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-      lineNumber: 239,
+      fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+      lineNumber: 241,
       columnNumber: 16
     }, this);
   }
   if (status === "loadfailed") {
     return /* @__PURE__ */ jsxDEV("div", { role: "alert", className: "alert alert-danger", children: errors[0] }, void 0, false, {
-      fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-      lineNumber: 243,
+      fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+      lineNumber: 245,
       columnNumber: 16
     }, this);
   }
@@ -131,6 +132,7 @@ function MoodleForm(props) {
     }
     saving.current = true;
     setErrors([]);
+    setInvalidCount(0);
     setSaved(false);
     try {
       const result = await submit.action(toPayload(values));
@@ -156,6 +158,7 @@ function MoodleForm(props) {
         }
       }
       setErrors(unmatched);
+      setInvalidCount(invalidFields.size);
       const firstInDocument = [...formElement.current?.elements ?? []].find((element) => invalidFields.has(element.name));
       if (firstInDocument instanceof HTMLElement) {
         firstInDocument.focus();
@@ -176,23 +179,34 @@ function MoodleForm(props) {
         void handleSubmit(onSubmit)(event);
       },
       children: [
-        errors.length > 0 && /* @__PURE__ */ jsxDEV("div", { role: "alert", className: "alert alert-danger", children: errors.map((message, index) => /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: message }, index, false, {
-          fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-          lineNumber: 311,
-          columnNumber: 61
-        }, this)) }, void 0, false, {
-          fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-          lineNumber: 310,
+        (errors.length > 0 || invalidCount > 0) && /* @__PURE__ */ jsxDEV("div", { role: "alert", className: "alert alert-danger", children: [
+          invalidCount > 0 && /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: /* @__PURE__ */ jsxDEV(String, { identifier: "errorsinform", component: "form", params: invalidCount }, void 0, false, {
+            fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+            lineNumber: 316,
+            columnNumber: 53
+          }, this) }, void 0, false, {
+            fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+            lineNumber: 316,
+            columnNumber: 33
+          }, this),
+          errors.map((message, index) => /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: message }, index, false, {
+            fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+            lineNumber: 318,
+            columnNumber: 61
+          }, this))
+        ] }, void 0, true, {
+          fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+          lineNumber: 314,
           columnNumber: 25
         }, this),
         children,
         /* @__PURE__ */ jsxDEV("div", { role: "status", className: "visually-hidden", children: saved && /* @__PURE__ */ jsxDEV(String, { identifier: "changessaved" }, void 0, false, {
-          fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-          lineNumber: 315,
+          fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+          lineNumber: 322,
           columnNumber: 78
         }, this) }, void 0, false, {
-          fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-          lineNumber: 315,
+          fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+          lineNumber: 322,
           columnNumber: 21
         }, this),
         (submit !== void 0 || cancel !== void 0) && /* @__PURE__ */ jsxDEV(Suspense, { fallback: null, children: /* @__PURE__ */ jsxDEV("div", { className: "d-flex gap-2 mt-4", children: [
@@ -213,25 +227,25 @@ function MoodleForm(props) {
             void 0,
             false,
             {
-              fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-              lineNumber: 320,
+              fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+              lineNumber: 327,
               columnNumber: 37
             },
             this
           ),
           cancel && // Without a label, FormButton shows the Cancel string.
           /* @__PURE__ */ jsxDEV(FormButton, { type: "button", identifier: "cancel", label: cancel.label, onClick: cancel.action }, void 0, false, {
-            fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-            lineNumber: 337,
+            fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+            lineNumber: 344,
             columnNumber: 37
           }, this)
         ] }, void 0, true, {
-          fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-          lineNumber: 318,
+          fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+          lineNumber: 325,
           columnNumber: 29
         }, this) }, void 0, false, {
-          fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-          lineNumber: 317,
+          fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+          lineNumber: 324,
           columnNumber: 25
         }, this)
       ]
@@ -239,23 +253,23 @@ function MoodleForm(props) {
     void 0,
     true,
     {
-      fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-      lineNumber: 301,
+      fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+      lineNumber: 305,
       columnNumber: 17
     },
     this
   ) }, void 0, false, {
-    fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-    lineNumber: 300,
+    fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+    lineNumber: 304,
     columnNumber: 13
   }, this) }, void 0, false, {
-    fileName: "public/lib/js/esm/src/forms/core/MoodleForm.tsx",
-    lineNumber: 299,
+    fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
+    lineNumber: 303,
     columnNumber: 9
   }, this);
 }
-__name(MoodleForm, "MoodleForm");
+__name(ReForm, "ReForm");
 export {
-  MoodleForm
+  ReForm
 };
-//# sourceMappingURL=MoodleForm.dev.js.map
+//# sourceMappingURL=ReForm.dev.js.map

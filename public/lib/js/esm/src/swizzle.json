@@ -3,9 +3,9 @@
     "eject": "risky",
     "wrap": "risky"
   },
-  "forms/core/MoodleForm": {
-    "eject": "risky",
-    "wrap": "risky"
+  "forms/core/ReForm": {
+    "eject": "prohibited",
+    "wrap": "prohibited"
   },
   "nav/Nav": {
     "eject": "risky",

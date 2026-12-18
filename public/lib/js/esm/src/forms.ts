@@ -21,6 +21,6 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-export {MoodleForm, type MoodleFormProps, type FormSubmit} from './forms/core/MoodleForm';
-export {useFormField, type FormFieldOptions} from './forms/core/formField';
+export {ReForm, type ReFormProps, type FormSubmit} from './forms/core/ReForm';
+export {useFormField, useControlledFormField, type FormFieldOptions} from './forms/core/formField';
 export {FormValidationError, isFormValidationError} from './forms/core/FormValidationError';

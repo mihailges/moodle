@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests for core/forms MoodleForm: loading, saving and the display of server errors.
+ * Tests for core/forms ReForm: loading, saving and the display of server errors.
  *
  * @copyright  2026 Mihail Geshoski <mihailgesoski@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -22,7 +22,7 @@
 
 import {useState} from 'react';
 import {render as renderUi, screen, waitFor, fireEvent, act} from '@testing-library/react';
-import {MoodleForm, FormValidationError, useFormField} from '@moodle/lms/core/forms';
+import {ReForm, FormValidationError, useFormField, useControlledFormField} from '@moodle/lms/core/forms';
 
 // @moodlehq/design-system is ESM only; stand in minimal markup for the Button.
 jest.mock('@moodlehq/design-system', () => ({
@@ -57,16 +57,16 @@ const save = async() => {
 
 const renderForm = async(props: Record<string, unknown> = {}) => {
     await render(
-        <MoodleForm<Values> {...(props as any)}>
+        <ReForm<Values> {...(props as any)}>
             <TestField name="name" label="Name" />
             <TestField name="email" label="Email" />
-        </MoodleForm>,
+        </ReForm>,
     );
 };
 
 const httpError = (status: number, message: string) => Object.assign(new Error(message), {status});
 
-describe('core/forms MoodleForm', () => {
+describe('core/forms ReForm', () => {
     beforeEach(() => {
         mockString('save', 'core', 'Save');
         mockString('cancel', 'core', 'Cancel');
@@ -74,6 +74,7 @@ describe('core/forms MoodleForm', () => {
         mockString('changessaved', 'core', 'Changes saved');
         mockString('unknownerror', 'core', 'Unknown error');
         mockString('accessdenied', 'admin', 'Access denied');
+        mockString('errorsinform', 'form', 'Fields need attention');
     });
 
     it('does not fetch the strings of the buttons when the form gives their labels', async() => {
@@ -176,10 +177,22 @@ describe('core/forms MoodleForm', () => {
         await save();
 
         const input = screen.getByLabelText('Email');
-        expect(screen.getByRole('alert').textContent).toBe('Invalid email');
+        const message = screen.getByText('Invalid email');
         expect(input.getAttribute('aria-invalid')).toBe('true');
-        expect(input.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id);
+        expect(input.getAttribute('aria-describedby')).toBe(message.id);
         await waitFor(() => expect(document.activeElement).toBe(input));
+    });
+
+    it('announces the invalid fields once, not each field error', async() => {
+        const action = jest.fn(async() => Promise.reject(new FormValidationError({name: ['Bad name'], email: ['Bad email']})));
+        await renderForm({submit: {action}});
+        await save();
+
+        expect(screen.getByText('Bad name').getAttribute('role')).toBeNull();
+        expect(screen.getByText('Bad email').getAttribute('role')).toBeNull();
+        const alerts = screen.getAllByRole('alert');
+        expect(alerts).toHaveLength(1);
+        expect(alerts[0].textContent).toBe('Fields need attention');
     });
 
     it('lists every error which is on no field, and the errors of the form', async() => {
@@ -258,8 +271,8 @@ describe('core/forms MoodleForm', () => {
         const action = jest.fn(async() => Promise.reject(new FormValidationError({name: ['Bad']})));
         await render(
             <>
-                <MoodleForm<Values> submit={{action, label: 'First'}}><TestField name="name" label="Name" /></MoodleForm>
-                <MoodleForm<Values> submit={{action, label: 'Second'}}><TestField name="name" label="Name" /></MoodleForm>
+                <ReForm<Values> submit={{action, label: 'First'}}><TestField name="name" label="Name" /></ReForm>
+                <ReForm<Values> submit={{action, label: 'Second'}}><TestField name="name" label="Name" /></ReForm>
             </>,
         );
         await act(async() => {
@@ -269,7 +282,7 @@ describe('core/forms MoodleForm', () => {
             fireEvent.click(screen.getByRole('button', {name: 'Second'}));
         });
 
-        const [first, second] = screen.getAllByRole('alert');
+        const [first, second] = screen.getAllByText('Bad');
         expect(first.id).not.toBe(second.id);
     });
 
@@ -284,7 +297,7 @@ describe('core/forms MoodleForm', () => {
                 </>
             );
         };
-        await render(<MoodleForm<Values> submit={{action}}><TestField name="name" label="Name" /><Conditional /></MoodleForm>);
+        await render(<ReForm<Values> submit={{action}}><TestField name="name" label="Name" /><Conditional /></ReForm>);
         type(screen.getByLabelText('Email'), 'gone@example.com');
         fireEvent.click(screen.getByRole('button', {name: 'Remove'}));
         await save();
@@ -313,16 +326,52 @@ describe('core/forms MoodleForm', () => {
             );
         };
         const action = jest.fn(async() => Promise.reject(new FormValidationError({name: ['Bad']})));
-        await render(<MoodleForm<Values> submit={{action}}><Hinted /></MoodleForm>);
+        await render(<ReForm<Values> submit={{action}}><Hinted /></ReForm>);
         expect(screen.getByLabelText('Name').getAttribute('aria-describedby')).toBe('hint');
 
         await save();
-        expect(screen.getByLabelText('Name').getAttribute('aria-describedby')).toBe(`hint ${screen.getByRole('alert').id}`);
+        expect(screen.getByLabelText('Name').getAttribute('aria-describedby')).toBe(`hint ${screen.getByText('Bad').id}`);
     });
 
-    it('rejects a field outside a MoodleForm', () => {
+    it('lets a field which is not a native input read and change its value without react-hook-form', async() => {
+        // A number with an "Unlimited" checkbox, which is stored as null.
+        const Limit = () => {
+            const {value, onChange, onBlur, name, ref, invalid, message, inputProps, errorProps} =
+                useControlledFormField<number | null>('limit', {defaultValue: 5});
+            return (
+                <>
+                    <input
+                        aria-label="Limit" type="number" name={name} ref={ref} onBlur={onBlur}
+                        disabled={value === null} value={value ?? ''} {...inputProps}
+                        onChange={event => onChange(Number(event.target.value))}
+                    />
+                    <input
+                        type="checkbox" aria-label="Unlimited" checked={value === null}
+                        onChange={event => onChange(event.target.checked ? null : 5)}
+                    />
+                    {invalid && <span {...errorProps}>{message}</span>}
+                </>
+            );
+        };
+        const action = jest.fn()
+            .mockRejectedValueOnce(new FormValidationError({limit: ['Too high']}))
+            .mockResolvedValue({});
+        await render(<ReForm submit={{action}}><Limit /></ReForm>);
+
+        fireEvent.change(screen.getByLabelText('Limit'), {target: {value: '500'}});
+        await save();
+        expect(action).toHaveBeenLastCalledWith({limit: 500});
+        expect(screen.getByLabelText('Limit').getAttribute('aria-describedby')).toBe(screen.getByText('Too high').id);
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Limit')));
+
+        fireEvent.click(screen.getByLabelText('Unlimited'));
+        await save();
+        expect(action).toHaveBeenLastCalledWith({limit: null});
+    });
+
+    it('rejects a field outside a ReForm', () => {
         const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        expect(() => renderUi(<TestField name="name" label="Name" />)).toThrow('inside a MoodleForm');
+        expect(() => renderUi(<TestField name="name" label="Name" />)).toThrow('inside a ReForm');
         error.mockRestore();
     });
 });

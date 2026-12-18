@@ -22,7 +22,7 @@
  */
 
 /**
- * Thrown by a form's save action when the server rejects the data. MoodleForm shows the messages against the fields.
+ * Thrown by a form's save action when the server rejects the data. ReForm shows the messages against the fields.
  *
  * This is experimental: it is internal and has no backwards compatibility promise.
  */

@@ -23,12 +23,14 @@
 
 import {useContext, useEffect} from 'react';
 import {useFormContext} from 'react-hook-form';
-import {FieldRegistryContext} from './formContext';
+import {FormContext} from './formContext';
 
 /** The options of useFormField. */
 export type FormFieldOptions = {
     /** The value the field starts with. A value the form already has for it, such as one loaded, takes precedence. */
     defaultValue?: unknown;
+    /** The ID of an element, such as a hint, which describes the input. It is kept when an error is added. */
+    describedBy?: string;
 };
 
 /**
@@ -36,22 +38,29 @@ export type FormFieldOptions = {
  * so a field only has to render its element with the result.
  *
  * @param name The dotted path of the field in the form values.
- * @param options The default value of the field.
+ * @param options The default value of the field, and the element which describes it.
  * @returns The registration to spread on the input, and the error state with its ARIA props.
  */
-export const useFormField = (name: string, {defaultValue}: FormFieldOptions = {}) => {
-    const {register, getFieldState, formState} = useFormContext();
-    const registry = useContext(FieldRegistryContext);
+export const useFormField = (name: string, {defaultValue, describedBy}: FormFieldOptions = {}) => {
+    const form = useContext(FormContext);
+    if (form === null) {
+        throw new Error('useFormField must be used inside a MoodleForm');
+    }
 
+    const {register, unregister, getFieldState, formState} = useFormContext();
+    const {registry, id} = form;
     useEffect(() => {
         registry.add(name);
         return () => {
             registry.remove(name);
+            // A field which is removed from the form must not be submitted.
+            unregister(name);
         };
-    }, [registry, name]);
+    }, [registry, unregister, name]);
 
     const {error} = getFieldState(name, formState);
-    const errorId = `field_${name.replaceAll(/\W+/gu, '_')}_error`;
+    const errorId = `${id}_field_${name.replaceAll(/\W+/gu, '_')}_error`;
+    const describedByIds = [describedBy, error ? errorId : undefined].filter(Boolean).join(' ');
 
     return {
         registration: register(name, {value: defaultValue as never}),
@@ -59,7 +68,10 @@ export const useFormField = (name: string, {defaultValue}: FormFieldOptions = {}
         message: error?.message,
         // For fields which draw their own input and message: `inputProps` goes on the input and `errorProps` on the
         // message, so assistive technology knows the input is invalid and reads the message with it.
-        inputProps: error ? {'aria-invalid': true as const, 'aria-describedby': errorId} : {},
+        inputProps: {
+            'aria-invalid': error ? true as const : undefined,
+            'aria-describedby': describedByIds === '' ? undefined : describedByIds,
+        },
         errorProps: {id: errorId, role: 'alert' as const},
     };
 };

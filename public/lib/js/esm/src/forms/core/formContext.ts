@@ -22,7 +22,15 @@
  */
 
 import {createContext} from 'react';
-import {FieldRegistry} from './FieldRegistry';
+import type {FieldRegistry} from './FieldRegistry';
 
-/** Gives the fields of a form the registry of the form they are in. */
-export const FieldRegistryContext = createContext(new FieldRegistry());
+/** What a form gives its fields. */
+export type FormContextValue = {
+    /** The fields of the form, so server errors can be placed on them. */
+    registry: FieldRegistry;
+    /** Unique among the forms of the page, so the IDs of two forms with the same field names do not clash. */
+    id: string;
+};
+
+/** Gives the fields of a form the form they are in. It is null outside a MoodleForm. */
+export const FormContext = createContext<FormContextValue | null>(null);

@@ -6,9 +6,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { createContext } from "react";
-import { FieldRegistry } from "./FieldRegistry";
-const FieldRegistryContext = createContext(new FieldRegistry());
+const FormContext = createContext(null);
 export {
-  FieldRegistryContext
+  FormContext
 };
 //# sourceMappingURL=formContext.dev.js.map

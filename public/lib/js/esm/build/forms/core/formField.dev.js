@@ -8,39 +8,70 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useContext, useEffect } from "react";
-import { useFormContext } from "react-hook-form";
+import { useController, useFormContext } from "react-hook-form";
 import { FormContext } from "./formContext";
-const useFormField = /* @__PURE__ */ __name((name, { defaultValue, describedBy } = {}) => {
+const useFieldForm = /* @__PURE__ */ __name(() => {
   const form = useContext(FormContext);
   if (form === null) {
-    throw new Error("useFormField must be used inside a MoodleForm");
+    throw new Error("A form field must be used inside a ReForm");
   }
-  const { register, unregister, getFieldState, formState } = useFormContext();
-  const { registry, id } = form;
+  return form;
+}, "useFieldForm");
+const useRegistered = /* @__PURE__ */ __name((form, name, unregister) => {
+  const { registry } = form;
   useEffect(() => {
     registry.add(name);
     return () => {
       registry.remove(name);
-      unregister(name);
+      unregister?.(name);
     };
-  }, [registry, unregister, name]);
+  }, [registry, name, unregister]);
+}, "useRegistered");
+const describeError = /* @__PURE__ */ __name((form, name, hasError, describedBy) => {
+  const errorId = `${form.id}_field_${name.replaceAll(/\W+/gu, "_")}_error`;
+  const describedByIds = [describedBy, hasError ? errorId : void 0].filter(Boolean).join(" ");
+  return {
+    // For fields which draw their own input and message: `inputProps` goes on the input and `errorProps` on the
+    // message, so assistive technology knows the input is invalid and reads the message with it.
+    inputProps: {
+      "aria-invalid": hasError ? true : void 0,
+      "aria-describedby": describedByIds === "" ? void 0 : describedByIds
+    },
+    errorProps: { id: errorId }
+  };
+}, "describeError");
+const useFormField = /* @__PURE__ */ __name((name, { defaultValue, describedBy } = {}) => {
+  const form = useFieldForm();
+  const { register, unregister, getFieldState, formState } = useFormContext();
+  useRegistered(form, name, unregister);
   const { error } = getFieldState(name, formState);
-  const errorId = `${id}_field_${name.replaceAll(/\W+/gu, "_")}_error`;
-  const describedByIds = [describedBy, error ? errorId : void 0].filter(Boolean).join(" ");
   return {
     registration: register(name, { value: defaultValue }),
     invalid: error !== void 0,
     message: error?.message,
-    // For fields which draw their own input and message: `inputProps` goes on the input and `errorProps` on the
-    // message, so assistive technology knows the input is invalid and reads the message with it.
-    inputProps: {
-      "aria-invalid": error ? true : void 0,
-      "aria-describedby": describedByIds === "" ? void 0 : describedByIds
-    },
-    errorProps: { id: errorId, role: "alert" }
+    ...describeError(form, name, error !== void 0, describedBy)
   };
 }, "useFormField");
+const useControlledFormField = /* @__PURE__ */ __name((name, { defaultValue, describedBy } = {}) => {
+  const form = useFieldForm();
+  const { field, fieldState } = useController({ name, defaultValue, shouldUnregister: true });
+  useRegistered(form, name);
+  return {
+    value: field.value,
+    onChange(value) {
+      field.onChange(value);
+    },
+    onBlur: field.onBlur,
+    // Spread `name` and `ref` on the field's focusable element, so the form can focus it after a failed submit.
+    name: field.name,
+    ref: field.ref,
+    invalid: fieldState.error !== void 0,
+    message: fieldState.error?.message,
+    ...describeError(form, name, fieldState.error !== void 0, describedBy)
+  };
+}, "useControlledFormField");
 export {
+  useControlledFormField,
   useFormField
 };
 //# sourceMappingURL=formField.dev.js.map

@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The state MoodleForm shares with the fields inside it.
+ * The state ReForm shares with the fields inside it.
  *
  * @module     core/forms/core/formContext
  * @copyright  2026 Mihail Geshoski <mihailgesoski@gmail.com>
@@ -32,5 +32,5 @@ export type FormContextValue = {
     id: string;
 };
 
-/** Gives the fields of a form the form they are in. It is null outside a MoodleForm. */
+/** Gives the fields of a form the form they are in. It is null outside a ReForm. */
 export const FormContext = createContext<FormContextValue | null>(null);

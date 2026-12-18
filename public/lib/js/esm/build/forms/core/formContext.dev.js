@@ -1,5 +1,5 @@
 /**
- * The state MoodleForm shares with the fields inside it.
+ * The state ReForm shares with the fields inside it.
  *
  * @module     core/forms/core/formContext
  * @copyright  2026 Mihail Geshoski <mihailgesoski@gmail.com>

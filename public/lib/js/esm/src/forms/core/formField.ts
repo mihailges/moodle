@@ -21,9 +21,10 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useContext, useEffect} from 'react';
+import {useContext, useEffect, useRef} from 'react';
 import {useController, useFormContext} from 'react-hook-form';
 import {FormContext, type FormContextValue} from './formContext';
+import type {FieldErrorResolver} from './FieldRegistry';
 
 /** The options of useFormField and useControlledFormField. */
 export type FormFieldOptions = {
@@ -152,4 +153,32 @@ export const useControlledFormField = <T = unknown>(name: string, {defaultValue,
         message: fieldState.error?.message,
         ...describeError(form, name, fieldState.error !== undefined, describedBy),
     };
+};
+
+/**
+ * For fields which place the server errors below their own name, such as a list which shows the error of
+ * `redirecturis.1` on one of its rows: registers the field with the form with a resolver.
+ * The form tells the resolver when a submit starts, for the field to note the rows it had then,
+ * and asks it where an error below the field's name goes when the response arrives.
+ *
+ * @param name The dotted path of the field in the form values.
+ * @param resolver How the field places the errors below its name. It may change between renders.
+ */
+export const useFieldErrorResolver = (name: string, resolver: FieldErrorResolver) => {
+    const {registry} = useFieldForm();
+    const latest = useRef(resolver);
+    latest.current = resolver;
+
+    useEffect(() => {
+        const stable: FieldErrorResolver = {
+            submitted() {
+                latest.current.submitted?.();
+            },
+            resolve: path => latest.current.resolve(path),
+        };
+        registry.add(name, stable);
+        return () => {
+            registry.remove(name, stable);
+        };
+    }, [registry, name]);
 };

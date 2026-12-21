@@ -132,6 +132,7 @@ function ReForm(props) {
     saving.current = true;
     setErrors([]);
     setSaved(false);
+    registry.submitted();
     try {
       const result = await submit.action(toPayload(values));
       if (load !== void 0) {
@@ -178,21 +179,21 @@ function ReForm(props) {
       children: [
         errors.length > 0 && /* @__PURE__ */ jsxDEV("div", { role: "alert", className: "alert alert-danger", children: errors.map((message, index) => /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: message }, index, false, {
           fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-          lineNumber: 311,
+          lineNumber: 312,
           columnNumber: 61
         }, this)) }, void 0, false, {
           fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-          lineNumber: 310,
+          lineNumber: 311,
           columnNumber: 25
         }, this),
         children,
         /* @__PURE__ */ jsxDEV("div", { role: "status", className: "visually-hidden", children: saved && /* @__PURE__ */ jsxDEV(String, { identifier: "changessaved" }, void 0, false, {
           fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-          lineNumber: 315,
+          lineNumber: 316,
           columnNumber: 78
         }, this) }, void 0, false, {
           fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-          lineNumber: 315,
+          lineNumber: 316,
           columnNumber: 21
         }, this),
         (submit !== void 0 || cancel !== void 0) && /* @__PURE__ */ jsxDEV(Suspense, { fallback: null, children: /* @__PURE__ */ jsxDEV("div", { className: "d-flex gap-2 mt-4", children: [
@@ -214,7 +215,7 @@ function ReForm(props) {
             false,
             {
               fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-              lineNumber: 320,
+              lineNumber: 321,
               columnNumber: 37
             },
             this
@@ -222,16 +223,16 @@ function ReForm(props) {
           cancel && // Without a label, FormButton shows the Cancel string.
           /* @__PURE__ */ jsxDEV(FormButton, { type: "button", identifier: "cancel", label: cancel.label, onClick: cancel.action }, void 0, false, {
             fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-            lineNumber: 337,
+            lineNumber: 338,
             columnNumber: 37
           }, this)
         ] }, void 0, true, {
           fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-          lineNumber: 318,
+          lineNumber: 319,
           columnNumber: 29
         }, this) }, void 0, false, {
           fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-          lineNumber: 317,
+          lineNumber: 318,
           columnNumber: 25
         }, this)
       ]
@@ -240,17 +241,17 @@ function ReForm(props) {
     true,
     {
       fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-      lineNumber: 301,
+      lineNumber: 302,
       columnNumber: 17
     },
     this
   ) }, void 0, false, {
     fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-    lineNumber: 300,
+    lineNumber: 301,
     columnNumber: 13
   }, this) }, void 0, false, {
     fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-    lineNumber: 299,
+    lineNumber: 300,
     columnNumber: 9
   }, this);
 }

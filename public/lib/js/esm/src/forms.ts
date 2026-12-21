@@ -22,5 +22,11 @@
  */
 
 export {ReForm, type ReFormProps, type FormSubmit} from './forms/core/ReForm';
-export {useFormField, useControlledFormField, type FormFieldOptions} from './forms/core/formField';
+export {
+    useFormField,
+    useControlledFormField,
+    useFieldErrorResolver,
+    type FormFieldOptions,
+} from './forms/core/formField';
 export {FormValidationError, isFormValidationError} from './forms/core/FormValidationError';
+export type {FieldErrorResolver} from './forms/core/FieldRegistry';

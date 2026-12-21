@@ -252,6 +252,7 @@ export function ReForm<V extends FieldValues, P = V, S = P>(props: ReFormProps<V
         saving.current = true;
         setErrors([]);
         setSaved(false);
+        registry.submitted();
         try {
             const result = await submit.action(toPayload(values));
             // The saved record becomes the clean baseline of a form which edits one.

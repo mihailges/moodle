@@ -20,9 +20,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import {render as renderUi, screen, waitFor, fireEvent, act} from '@testing-library/react';
-import {ReForm, FormValidationError, useFormField, useControlledFormField} from '@moodle/lms/core/forms';
+import {ReForm, FormValidationError, useFormField, useControlledFormField, useFieldErrorResolver} from '@moodle/lms/core/forms';
 
 // @moodlehq/design-system is ESM only; stand in minimal markup for the Button.
 jest.mock('@moodlehq/design-system', () => ({
@@ -384,6 +384,61 @@ describe('core/forms ReForm', () => {
         fireEvent.click(screen.getByLabelText('Unlimited'));
         await save();
         expect(action).toHaveBeenLastCalledWith({limit: null});
+    });
+
+    describe('a field which places the errors below its name', () => {
+        // A list whose rows are `items.<position>`, with an error keyed by the position the row had when the form was submitted.
+        const List = () => {
+            const [rows, setRows] = useState(['a', 'b', 'c']);
+            const current = useRef(rows);
+            current.current = rows;
+            const submitted = useRef<string[]>([]);
+            useFieldErrorResolver('items', {
+                submitted: () => {
+                    submitted.current = [...current.current];
+                },
+                resolve: path => {
+                    const position = current.current.indexOf(submitted.current[Number(path.split('.')[1])]);
+                    return position < 0 ? null : `items.${position}`;
+                },
+            });
+            return (
+                <>
+                    {rows.map((row, index) => (
+                        <div key={row}>
+                            <TestField name={`items.${index}`} label={`Item ${row}`} />
+                            <button type="button" onClick={() => setRows(rows.filter(other => other !== row))}>Remove {row}</button>
+                        </div>
+                    ))}
+                </>
+            );
+        };
+        const failAfterRemovingA = (error: FormValidationError) => async() => {
+            await act(async() => {
+                fireEvent.click(screen.getByText('Remove a'));
+            });
+            throw error;
+        };
+
+        it('shows the error on the row which had the position when the form was submitted', async() => {
+            const action = failAfterRemovingA(new FormValidationError({'items.1': ['Bad uri']}));
+            await render(<ReForm submit={{action}}><List /></ReForm>);
+            await save();
+
+            // "b" was at position 1 when submitted; it is at position 0 when the response arrives.
+            await waitFor(() => expect(screen.getByLabelText('Item b').getAttribute('aria-invalid')).toBe('true'));
+            expect(screen.getByLabelText('Item c').getAttribute('aria-invalid')).toBeNull();
+        });
+
+        it('lists the error with the form when its row was removed', async() => {
+            const action = failAfterRemovingA(new FormValidationError({'items.0': ['Bad uri']}));
+            await render(<ReForm submit={{action}}><List /></ReForm>);
+            await save();
+
+            await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Bad uri'));
+            expect(screen.getByLabelText('Item b').getAttribute('aria-invalid')).toBeNull();
+            expect(screen.getByLabelText('Item c').getAttribute('aria-invalid')).toBeNull();
+        });
     });
 
     it('rejects a field outside a ReForm', () => {

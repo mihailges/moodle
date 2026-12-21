@@ -7,7 +7,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Mihail Geshoski <mihailgesoski@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { useController, useFormContext } from "react-hook-form";
 import { FormContext } from "./formContext";
 const useFieldForm = /* @__PURE__ */ __name(() => {
@@ -77,8 +77,26 @@ const useControlledFormField = /* @__PURE__ */ __name((name, { defaultValue, des
     ...describeError(form, name, fieldState.error !== void 0, describedBy)
   };
 }, "useControlledFormField");
+const useFieldErrorResolver = /* @__PURE__ */ __name((name, resolver) => {
+  const { registry } = useFieldForm();
+  const latest = useRef(resolver);
+  latest.current = resolver;
+  useEffect(() => {
+    const stable = {
+      submitted() {
+        latest.current.submitted?.();
+      },
+      resolve: /* @__PURE__ */ __name((path) => latest.current.resolve(path), "resolve")
+    };
+    registry.add(name, stable);
+    return () => {
+      registry.remove(name, stable);
+    };
+  }, [registry, name]);
+}, "useFieldErrorResolver");
 export {
   useControlledFormField,
+  useFieldErrorResolver,
   useFormField
 };
 //# sourceMappingURL=formField.dev.js.map

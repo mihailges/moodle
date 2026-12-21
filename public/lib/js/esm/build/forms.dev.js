@@ -6,13 +6,18 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { ReForm } from "./forms/core/ReForm";
-import { useFormField, useControlledFormField } from "./forms/core/formField";
+import {
+  useFormField,
+  useControlledFormField,
+  useFieldErrorResolver
+} from "./forms/core/formField";
 import { FormValidationError, isFormValidationError } from "./forms/core/FormValidationError";
 export {
   FormValidationError,
   ReForm,
   isFormValidationError,
   useControlledFormField,
+  useFieldErrorResolver,
   useFormField
 };
 //# sourceMappingURL=forms.dev.js.map

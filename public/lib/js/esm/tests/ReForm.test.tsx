@@ -21,6 +21,7 @@
  */
 
 import {useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {render as renderUi, screen, waitFor, fireEvent, act} from '@testing-library/react';
 import {ReForm, ActionButton, ActionGroup, FormValidationError, useFormField, useControlledFormField, useFieldErrorResolver} from '@moodle/lms/core/forms';
 
@@ -566,6 +567,37 @@ describe('core/forms ActionButton', () => {
         expect(screen.getByRole('button', {name: 'Deep'}).closest('.d-flex')).not.toBeNull();
         await press('Deep');
         expect(action).toHaveBeenCalledTimes(1);
+    });
+
+    it('is submitted by a button outside the form which names it, with the default action', async() => {
+        const action = jest.fn(async() => Promise.resolve('a'));
+        await render(
+            <>
+                <ReForm id="modalform" submit={{action}}><TestField name="name" label="Name" /></ReForm>
+                <footer><button type="submit" form="modalform">Footer save</button></footer>
+            </>,
+        );
+        expect(document.querySelector('form')?.id).toBe('modalform');
+        type(screen.getByLabelText('Name'), 'x');
+        await press('Footer save');
+        expect(action).toHaveBeenCalledWith({name: 'x'});
+    });
+
+    it('is submitted by an ActionButton which a portal puts outside the form', async() => {
+        const action = jest.fn(async() => Promise.resolve('a'));
+        const footer = document.body.appendChild(document.createElement('footer'));
+        await render(
+            <ReForm submit={{action}}>
+                <TestField name="name" label="Name" />
+                {createPortal(<ActionButton name="portal" label="Portal save" />, footer)}
+            </ReForm>,
+        );
+        expect(footer.querySelector('button')).not.toBeNull();
+        expect(document.querySelector('form')?.contains(footer)).toBe(false);
+        type(screen.getByLabelText('Name'), 'y');
+        await press('Portal save');
+        expect(action).toHaveBeenCalledWith({name: 'y'});
+        footer.remove();
     });
 
     it('rejects a button outside a ReForm', () => {

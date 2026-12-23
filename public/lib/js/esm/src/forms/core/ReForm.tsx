@@ -75,6 +75,11 @@ export type ReFormProps<V extends FieldValues, P, S> = {
     toPayload?: (values: V) => P;
     /** Renames a server error path. By default it is matched to the field with that name, or the closest one. */
     mapErrorPath?: (path: string) => string;
+    /**
+     * The id of the form element. A button outside the form, such as the footer of a modal which the page owns,
+     * submits the form with `form="<id>"`. It must be unique on the page. Defaults to a generated one.
+     */
+    id?: string;
     /** The fields of the form. */
     children: ReactNode;
 };
@@ -178,7 +183,8 @@ export function ReForm<V extends FieldValues, P = V, S = P>(props: ReFormProps<V
     const toPayload = props.toPayload ?? identity as unknown as (values: V) => P;
     const form = useForm<V>({mode: 'onTouched'});
     const {reset, setError, setFocus, handleSubmit, watch, formState: {isSubmitting}} = form;
-    const formId = useId();
+    const generatedId = useId();
+    const formId = props.id ?? generatedId;
     const formElement = useRef<HTMLFormElement>(null);
 
     const registry = useRef(new FieldRegistry()).current;

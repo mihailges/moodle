@@ -30,6 +30,30 @@ export type FormContextValue = {
     registry: FieldRegistry;
     /** Unique among the forms of the page, so the IDs of two forms with the same field names do not clash. */
     id: string;
+    /** What the buttons of the form need to submit it. */
+    actions: FormActions;
+};
+
+/** What a button asks the form to do when it submits. */
+export type ActionRequest = {
+    /** Tells the buttons apart: it is passed to onSuccess and marks the busy button. */
+    name: string;
+    /** Saves the payload instead of the form's own submit action. */
+    action?: (payload: never) => Promise<unknown>;
+    /** Called with the saved record, instead of the onSuccess of the form's submit. */
+    onSuccess?: (saved: never, name: string) => void;
+};
+
+/** The submit state of the form, and how its buttons take part in it. */
+export type FormActions = {
+    /** Whether a submit is running. The buttons of the form are inert then. */
+    busy: boolean;
+    /** The name of the button which started the running submit. */
+    active: string | undefined;
+    /** Sets which button the next submit comes from. Call it just before the form is submitted. */
+    prepare: (request: ActionRequest) => void;
+    /** Tells the form it has its own buttons, so it does not add the default ones. Returns the undo. */
+    register: () => () => void;
 };
 
 /** Gives the fields of a form the form they are in. It is null outside a ReForm. */

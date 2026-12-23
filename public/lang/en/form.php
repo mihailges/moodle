@@ -75,6 +75,7 @@ $string['passwordunmaskinstructions'] = 'Press enter to save changes';
 $string['privacy:metadata:preference:filemanager_recentviewmode'] = 'Recently selected view mode of the file picker element.';
 $string['privacy:preference:filemanager_recentviewmode'] = 'Your preferred way of displaying files in the file picker is: {$a}';
 $string['requiredelement'] = 'Required field';
+$string['saving'] = 'Saving';
 $string['security'] = 'Security';
 $string['selectallornone'] = 'Select all/none';
 $string['selected'] = 'Selected';

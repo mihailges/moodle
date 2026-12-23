@@ -24,8 +24,10 @@
 import {
     Suspense,
     use,
+    useCallback,
     useEffect,
     useId,
+    useMemo,
     useRef,
     useState,
     type MouseEvent,
@@ -39,7 +41,7 @@ import {
 } from 'react-hook-form';
 import {Button} from '@moodlehq/design-system';
 import {FieldRegistry} from './FieldRegistry';
-import {FormContext} from './formContext';
+import {FormContext, type ActionRequest} from './formContext';
 import {isFormValidationError} from './FormValidationError';
 import String from '@moodle/lms/core/String';
 import {getString} from '@moodle/lms/core/stringUtils';
@@ -48,8 +50,8 @@ import {getString} from '@moodle/lms/core/stringUtils';
 export type FormSubmit<P, S> = {
     /** Saves the payload. Throw a FormValidationError when the server rejects the data. */
     action: (payload: P) => Promise<S>;
-    /** Called with the saved record once the save succeeded. */
-    onSuccess?: (saved: S) => void;
+    /** Called with the saved record once the save succeeded, and the name of the button which saved it, if it has one. */
+    onSuccess?: (saved: S, used?: string) => void;
     /** The text of the button. Defaults to the Save string. */
     label?: string;
 };
@@ -62,7 +64,7 @@ export type FormSubmit<P, S> = {
 export type ReFormProps<V extends FieldValues, P, S> = {
     /** Loads the record a form edits. The form shows loading, then starts from the record. */
     load?: () => Promise<P>;
-    /** The submit button. Without it the form has no submit button. */
+    /** What the submit button does, and what the form's ActionButtons do unless they bring their own action. */
     submit?: FormSubmit<P, S>;
     /** The cancel button, with the text it shows (defaults to the Cancel string). */
     cancel?: {action: () => void; label?: string};
@@ -184,6 +186,29 @@ export function ReForm<V extends FieldValues, P = V, S = P>(props: ReFormProps<V
     const [errors, setErrors] = useState<string[]>([]);
     const [saved, setSaved] = useState(false);
     const saving = useRef(false);
+    // Which button the running submit comes from. A button sets it when it is pressed, and the submit takes it.
+    const pending = useRef<ActionRequest>(undefined);
+    const [active, setActive] = useState<string>();
+    // How many ActionButtons the form has: with any, the default buttons are not shown.
+    const [customActions, setCustomActions] = useState(0);
+    const prepare = useCallback((request: ActionRequest) => {
+        pending.current = request;
+    }, []);
+    const register = useCallback(() => {
+        setCustomActions(count => count + 1);
+        return () => {
+            setCustomActions(count => count - 1);
+        };
+    }, []);
+    const actions = useMemo(
+        () => ({
+            busy: isSubmitting,
+            active,
+            prepare,
+            register,
+        }),
+        [isSubmitting, active, prepare, register],
+    );
 
     useEffect(() => {
         if (load === undefined) {
@@ -244,17 +269,21 @@ export function ReForm<V extends FieldValues, P = V, S = P>(props: ReFormProps<V
     }
 
     const onSubmit = async (values: V) => {
+        const request = pending.current;
+        pending.current = undefined;
+        const action = (request?.action ?? submit?.action) as ((payload: P) => Promise<S>) | undefined;
         // Pressing Enter in a field submits again while a save is running, even though the button is inert.
-        if (!submit || saving.current) {
+        if (!action || saving.current) {
             return;
         }
 
         saving.current = true;
+        setActive(request?.name);
         setErrors([]);
         setSaved(false);
         registry.submitted();
         try {
-            const result = await submit.action(toPayload(values));
+            const result = await action(toPayload(values));
             // The saved record becomes the clean baseline of a form which edits one.
             // A form which creates one keeps what was entered, so saving again does not look like an edit.
             if (load !== undefined) {
@@ -262,7 +291,8 @@ export function ReForm<V extends FieldValues, P = V, S = P>(props: ReFormProps<V
             }
 
             setSaved(true);
-            submit.onSuccess?.(result);
+            const onSuccess = (request?.onSuccess ?? submit?.onSuccess) as ((saved: S, used?: string) => void) | undefined;
+            onSuccess?.(result, request?.name);
         } catch (error) {
             if (!isFormValidationError(error)) {
                 setErrors([await describeFailure(error)]);
@@ -293,18 +323,23 @@ export function ReForm<V extends FieldValues, P = V, S = P>(props: ReFormProps<V
             }
         } finally {
             saving.current = false;
+            setActive(undefined);
         }
     };
 
     return (
         <FormProvider {...form}>
-            <FormContext.Provider value={{registry, id: formId}}>
+            <FormContext.Provider value={{registry, id: formId, actions}}>
                 <form
                     ref={formElement}
+                    id={formId}
                     className='mform'
                     noValidate
                     onSubmit={event => {
-                        void handleSubmit(onSubmit)(event);
+                        // A submit which fails validation never reaches onSubmit, so the button it came from is forgotten here.
+                        void handleSubmit(onSubmit, () => {
+                            pending.current = undefined;
+                        })(event);
                     }}
                 >
                     {errors.length > 0 && (
@@ -313,8 +348,11 @@ export function ReForm<V extends FieldValues, P = V, S = P>(props: ReFormProps<V
                         </div>
                     )}
                     {children}
-                    <div role='status' className='visually-hidden'>{saved && <String identifier='changessaved' />}</div>
-                    {(submit !== undefined || cancel !== undefined) && (
+                    <div role='status' className='visually-hidden'>
+                        {isSubmitting && <String identifier='saving' component='form' />}
+                        {saved && !isSubmitting && <String identifier='changessaved' />}
+                    </div>
+                    {customActions === 0 && (submit !== undefined || cancel !== undefined) && (
                         <Suspense fallback={null}>
                             <div className='d-flex gap-2 mt-4'>
                                 {submit && (

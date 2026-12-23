@@ -22,7 +22,7 @@
 
 import {useRef, useState} from 'react';
 import {render as renderUi, screen, waitFor, fireEvent, act} from '@testing-library/react';
-import {ReForm, FormValidationError, useFormField, useControlledFormField, useFieldErrorResolver} from '@moodle/lms/core/forms';
+import {ReForm, ActionButton, FormValidationError, useFormField, useControlledFormField, useFieldErrorResolver} from '@moodle/lms/core/forms';
 
 // @moodlehq/design-system is ESM only; stand in minimal markup for the Button.
 jest.mock('@moodlehq/design-system', () => ({
@@ -117,7 +117,7 @@ describe('core/forms ReForm', () => {
         await save();
 
         expect(action).toHaveBeenCalledWith({name: 'new'});
-        expect(onSuccess).toHaveBeenCalledWith({name: 'new', email: 'b'});
+        expect(onSuccess).toHaveBeenCalledWith({name: 'new', email: 'b'}, undefined);
         expect(screen.getByRole('status').textContent).toBe('Changes saved');
     });
 
@@ -444,6 +444,121 @@ describe('core/forms ReForm', () => {
     it('rejects a field outside a ReForm', () => {
         const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
         expect(() => renderUi(<TestField name="name" label="Name" />)).toThrow('inside a ReForm');
+        error.mockRestore();
+    });
+});
+
+describe('core/forms ActionButton', () => {
+    beforeEach(() => {
+        mockString('save', 'core', 'Save');
+        mockString('cancel', 'core', 'Cancel');
+        mockString('saving', 'form', 'Saving');
+        mockString('changessaved', 'core', 'Changes saved');
+        mockString('unknownerror', 'core', 'Unknown error');
+    });
+
+    const press = async(name: string) => {
+        await act(async() => {
+            fireEvent.click(screen.getByRole('button', {name}));
+        });
+    };
+
+    it('replaces the default buttons, and each button submits with its own action', async() => {
+        const action = jest.fn(async() => Promise.resolve('saved'));
+        const draft = jest.fn(async() => Promise.resolve('draft'));
+        const onSuccess = jest.fn();
+        await render(
+            <ReForm submit={{action, onSuccess}} cancel={{action: jest.fn()}}>
+                <TestField name="name" label="Name" />
+                <ActionButton name="publish" label="Publish" />
+                <ActionButton name="draft" label="Save draft" variant="secondary" action={draft} />
+            </ReForm>,
+        );
+        expect(screen.queryByRole('button', {name: 'Save'})).toBeNull();
+        expect(screen.queryByRole('button', {name: 'Cancel'})).toBeNull();
+
+        type(screen.getByLabelText('Name'), 'x');
+        await press('Save draft');
+        expect(draft).toHaveBeenCalledWith({name: 'x'});
+        expect(action).not.toHaveBeenCalled();
+        expect(onSuccess).toHaveBeenLastCalledWith('draft', 'draft');
+
+        await press('Publish');
+        expect(action).toHaveBeenCalledWith({name: 'x'});
+        expect(onSuccess).toHaveBeenLastCalledWith('saved', 'publish');
+    });
+
+    it('calls the onSuccess of the button instead of the one of the form', async() => {
+        const onSuccess = jest.fn();
+        const formSuccess = jest.fn();
+        await render(
+            <ReForm submit={{action: jest.fn(async() => Promise.resolve('a')), onSuccess: formSuccess}}>
+                <ActionButton name="one" label="One" onSuccess={onSuccess} />
+            </ReForm>,
+        );
+        await press('One');
+        expect(onSuccess).toHaveBeenCalledWith('a', 'one');
+        expect(formSuccess).not.toHaveBeenCalled();
+    });
+
+    it('makes every button inert while one saves, and marks and announces the busy one', async() => {
+        let finish: (value: string) => void = () => undefined;
+        const slow = jest.fn(async() => new Promise<string>((r) => {
+            finish = r;
+        }));
+        const other = jest.fn(async() => Promise.resolve('o'));
+        await render(
+            <ReForm submit={{action: other}}>
+                <ActionButton name="slow" label="Slow" action={slow} />
+                <ActionButton name="other" label="Other" />
+            </ReForm>,
+        );
+        await press('Slow');
+
+        const slowButton = screen.getByRole('button', {name: 'Slow'});
+        const otherButton = screen.getByRole('button', {name: 'Other'});
+        expect(slowButton.getAttribute('aria-busy')).toBe('true');
+        expect(otherButton.getAttribute('aria-busy')).toBeNull();
+        expect(slowButton.getAttribute('aria-disabled')).toBe('true');
+        expect(otherButton.getAttribute('aria-disabled')).toBe('true');
+        expect(screen.getByRole('status').textContent).toBe('Saving');
+
+        await press('Other');
+        expect(other).not.toHaveBeenCalled();
+
+        await act(async() => finish('done'));
+        expect(slowButton.getAttribute('aria-busy')).toBeNull();
+        expect(otherButton.getAttribute('aria-disabled')).toBeNull();
+        await press('Other');
+        expect(other).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not submit from a disabled button', async() => {
+        const action = jest.fn(async() => Promise.resolve('a'));
+        await render(
+            <ReForm submit={{action}}><ActionButton name="a" label="Go" disabled /></ReForm>,
+        );
+        await press('Go');
+        expect(action).not.toHaveBeenCalled();
+    });
+
+    it('shows server errors of any button on the fields and focuses the first invalid one', async() => {
+        const action = jest.fn(async() => Promise.reject(new FormValidationError({email: ['Bad email']})));
+        await render(
+            <ReForm submit={{action: jest.fn()}}>
+                <TestField name="name" label="Name" />
+                <TestField name="email" label="Email" />
+                <ActionButton name="x" label="Go" action={action} />
+            </ReForm>,
+        );
+        await press('Go');
+        await waitFor(() => expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true'));
+        expect(document.activeElement).toBe(screen.getByLabelText('Email'));
+    });
+
+    it('rejects a button outside a ReForm', () => {
+        const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        expect(() => renderUi(<ActionButton name="a" label="Go" />)).toThrow('inside a ReForm');
         error.mockRestore();
     });
 });

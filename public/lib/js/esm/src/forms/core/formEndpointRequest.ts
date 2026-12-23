@@ -24,6 +24,7 @@
 import {FormRequestError} from './FormRequestError';
 import {FormValidationError} from './FormValidationError';
 import Fetch from '@moodle/lms/core/fetch';
+import {getString} from '@moodle/lms/core/stringUtils';
 
 /** The methods which save a form. */
 export type SaveMethod = 'POST' | 'PUT' | 'PATCH';
@@ -155,6 +156,21 @@ const toError = async (error: unknown): Promise<unknown> => {
 };
 
 /**
+ * Reads the record of a successful response. A body which is empty or is not JSON is a FormRequestError which says so,
+ * as the user could not act on the parse error.
+ *
+ * @param response The response to read.
+ * @returns The parsed body of the response.
+ */
+const readRecord = async <R>(response: Response): Promise<R> => {
+    try {
+        return await response.json() as R;
+    } catch {
+        throw new FormRequestError(response.status, await getString('unreadableresponse', 'error'));
+    }
+};
+
+/**
  * Sends a request to the endpoint of a form.
  *
  * @param method The HTTP method.
@@ -196,18 +212,18 @@ export const sendFormEndpointRequest = <R = unknown>(endpoint: string, method: S
     async get(): Promise<R> {
         const response = await send('GET', endpoint);
 
-        return await response.json() as R;
+        return readRecord<R>(response);
     },
 
     /**
      * Sends the record.
      *
      * @param payload The record to send.
-     * @returns The saved record, or null when the endpoint sends no content.
+     * @returns The saved record, or null when the endpoint sends no content (204).
      */
     async save(payload: Record<string, unknown>): Promise<R | null> {
         const response = await send(method, endpoint, payload);
 
-        return response.status === 204 ? null : await response.json() as R;
+        return response.status === 204 ? null : readRecord<R>(response);
     },
 });

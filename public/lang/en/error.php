@@ -639,6 +639,7 @@ $string['unknowparamtype'] = 'Unknown parameter type: {$a}';
 $string['unknowquestiontype'] = 'Unsupported question type {$a}';
 $string['unknowuploadaction'] = 'Error: Unknown upload action ({$a})';
 $string['unprocessableentity'] = 'The request contains invalid values.';
+$string['unreadableresponse'] = 'The server sent a response which could not be read';
 $string['unspecifycourseid'] = 'Must specify course id, short name or idnumber';
 $string['unsupportedevent'] = 'Unsupported event type';
 $string['unsupportedstate'] = 'Unsupported completion state';

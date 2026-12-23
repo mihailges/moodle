@@ -40,9 +40,14 @@ class MockResponse {
 (globalThis as unknown as {Response: unknown}).Response = MockResponse;
 
 import Fetch from '@moodle/lms/core/fetch';
+import {getString} from '@moodle/lms/core/stringUtils';
 import {sendFormEndpointRequest} from '../src/forms/core/formEndpointRequest';
 import {FormRequestError} from '../src/forms/core/FormRequestError';
 import {FormValidationError} from '../src/forms/core/FormValidationError';
+
+jest.mock('@moodle/lms/core/stringUtils', () => ({
+    getString: jest.fn(async(key: string, component: string) => `${component}:${key}`),
+}));
 
 const problem = (status: number, body: unknown, statusText = '') => new MockResponse(body, {status, statusText});
 
@@ -254,6 +259,27 @@ describe('core/forms sendFormEndpointRequest', () => {
             const aborted = new DOMException('Aborted', 'AbortError');
 
             await expect(rejectedWith(aborted)).resolves.toBe(aborted);
+        });
+
+        it.each(['', 'not json'])('is a request error when a successful response has the body "%s"', async(body) => {
+            const response = new MockResponse(body, {status: 200});
+            jest.spyOn(Fetch, 'request').mockResolvedValue(response as never);
+
+            const loaded = await sendFormEndpointRequest('/example').get().catch((error: unknown) => error);
+            const saved = await sendFormEndpointRequest('/example').save({}).catch((error: unknown) => error);
+
+            for (const error of [loaded, saved]) {
+                expect(error).toBeInstanceOf(FormRequestError);
+                expect((error as FormRequestError).status).toBe(200);
+                expect((error as FormRequestError).message).toBe('error:unreadableresponse');
+            }
+            expect(getString).toHaveBeenCalledWith('unreadableresponse', 'error');
+        });
+
+        it('saves to an endpoint which sends no content without an error', async() => {
+            jest.spyOn(Fetch, 'request').mockResolvedValue(new MockResponse('', {status: 204}) as never);
+
+            await expect(sendFormEndpointRequest('/example', 'PUT').save({})).resolves.toBeNull();
         });
 
         it('rejects a load in the same way', async() => {

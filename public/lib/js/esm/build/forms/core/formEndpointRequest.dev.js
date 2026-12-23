@@ -10,6 +10,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { FormRequestError } from "./FormRequestError";
 import { FormValidationError } from "./FormValidationError";
 import Fetch from "@moodle/lms/core/fetch";
+import { getString } from "@moodle/lms/core/stringUtils";
 const toText = /* @__PURE__ */ __name((value) => typeof value === "string" ? value : "", "toText");
 const readProblem = /* @__PURE__ */ __name(async (response) => {
   try {
@@ -74,6 +75,13 @@ const toError = /* @__PURE__ */ __name(async (error) => {
   }
   return error instanceof TypeError ? new FormRequestError(0, error.message) : error;
 }, "toError");
+const readRecord = /* @__PURE__ */ __name(async (response) => {
+  try {
+    return await response.json();
+  } catch {
+    throw new FormRequestError(response.status, await getString("unreadableresponse", "error"));
+  }
+}, "readRecord");
 const send = /* @__PURE__ */ __name(async (method, endpoint, payload) => {
   try {
     return await Fetch.request("", endpoint, {
@@ -92,17 +100,17 @@ const sendFormEndpointRequest = /* @__PURE__ */ __name((endpoint, method = "POST
    */
   async get() {
     const response = await send("GET", endpoint);
-    return await response.json();
+    return readRecord(response);
   },
   /**
    * Sends the record.
    *
    * @param payload The record to send.
-   * @returns The saved record, or null when the endpoint sends no content.
+   * @returns The saved record, or null when the endpoint sends no content (204).
    */
   async save(payload) {
     const response = await send(method, endpoint, payload);
-    return response.status === 204 ? null : await response.json();
+    return response.status === 204 ? null : readRecord(response);
   }
 }), "sendFormEndpointRequest");
 export {

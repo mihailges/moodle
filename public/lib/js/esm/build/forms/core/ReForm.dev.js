@@ -38,7 +38,7 @@ const describeFailure = /* @__PURE__ */ __name(async (error) => {
 function FormButton({ label, identifier, ...rest }) {
   return /* @__PURE__ */ jsxDEV(Button, { label: label ?? use(getString(identifier)), ...rest }, void 0, false, {
     fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-    lineNumber: 126,
+    lineNumber: 128,
     columnNumber: 12
   }, this);
 }
@@ -61,11 +61,11 @@ const mergeValues = /* @__PURE__ */ __name((base, patch) => {
   return merged;
 }, "mergeValues");
 function ReForm(props) {
-  const { load, submit, cancel, mapErrorPath = identity, children } = props;
+  const { load, submit, cancel, onDirtyChange, mapErrorPath = identity, children } = props;
   const toForm = props.toForm ?? identity;
   const toPayload = props.toPayload ?? identity;
   const form = useForm({ mode: "onTouched" });
-  const { reset, setError, setFocus, handleSubmit, watch, formState: { isSubmitting } } = form;
+  const { reset, setError, setFocus, handleSubmit, watch, formState: { isSubmitting, isDirty } } = form;
   const generatedId = useId();
   const formId = props.id ?? generatedId;
   const formElement = useRef(null);
@@ -122,6 +122,14 @@ function ReForm(props) {
       cancelled = true;
     };
   }, []);
+  const reportedDirty = useRef(false);
+  useEffect(() => {
+    if (reportedDirty.current === isDirty) {
+      return;
+    }
+    reportedDirty.current = isDirty;
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
   useEffect(() => {
     const subscription = watch((_values, { type }) => {
       if (type === "change") {
@@ -135,18 +143,18 @@ function ReForm(props) {
   if (status === "loading") {
     return /* @__PURE__ */ jsxDEV("p", { role: "status", children: /* @__PURE__ */ jsxDEV(String, { identifier: "loading" }, void 0, false, {
       fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-      lineNumber: 271,
+      lineNumber: 283,
       columnNumber: 33
     }, this) }, void 0, false, {
       fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-      lineNumber: 271,
+      lineNumber: 283,
       columnNumber: 16
     }, this);
   }
   if (status === "loadfailed") {
     return /* @__PURE__ */ jsxDEV("div", { role: "alert", className: "alert alert-danger", children: errors[0] }, void 0, false, {
       fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-      lineNumber: 275,
+      lineNumber: 287,
       columnNumber: 16
     }, this);
   }
@@ -213,28 +221,28 @@ function ReForm(props) {
       children: [
         errors.length > 0 && /* @__PURE__ */ jsxDEV("div", { role: "alert", className: "alert alert-danger", children: errors.map((message, index) => /* @__PURE__ */ jsxDEV("p", { className: "mb-0", children: message }, index, false, {
           fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-          lineNumber: 354,
+          lineNumber: 366,
           columnNumber: 61
         }, this)) }, void 0, false, {
           fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-          lineNumber: 353,
+          lineNumber: 365,
           columnNumber: 25
         }, this),
         children,
         /* @__PURE__ */ jsxDEV("div", { role: "status", className: "visually-hidden", children: [
           isSubmitting && /* @__PURE__ */ jsxDEV(String, { identifier: "saving", component: "form" }, void 0, false, {
             fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-            lineNumber: 359,
+            lineNumber: 371,
             columnNumber: 42
           }, this),
           saved && !isSubmitting && /* @__PURE__ */ jsxDEV(String, { identifier: "changessaved" }, void 0, false, {
             fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-            lineNumber: 360,
+            lineNumber: 372,
             columnNumber: 52
           }, this)
         ] }, void 0, true, {
           fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-          lineNumber: 358,
+          lineNumber: 370,
           columnNumber: 21
         }, this),
         customActions === 0 && (submit !== void 0 || cancel !== void 0) && /* @__PURE__ */ jsxDEV(Suspense, { fallback: null, children: /* @__PURE__ */ jsxDEV(ActionGroup, { children: [
@@ -256,24 +264,27 @@ function ReForm(props) {
             false,
             {
               fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-              lineNumber: 366,
+              lineNumber: 378,
               columnNumber: 37
             },
             this
           ),
           cancel && // Without a label, FormButton shows the Cancel string.
-          /* @__PURE__ */ jsxDEV(FormButton, { type: "button", identifier: "cancel", label: cancel.label, onClick: cancel.action }, void 0, false, {
+          /* @__PURE__ */ jsxDEV(FormButton, { type: "button", identifier: "cancel", label: cancel.label, onClick: () => {
+            reset();
+            cancel.action();
+          } }, void 0, false, {
             fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-            lineNumber: 383,
+            lineNumber: 395,
             columnNumber: 37
           }, this)
         ] }, void 0, true, {
           fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-          lineNumber: 364,
+          lineNumber: 376,
           columnNumber: 29
         }, this) }, void 0, false, {
           fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-          lineNumber: 363,
+          lineNumber: 375,
           columnNumber: 25
         }, this)
       ]
@@ -282,17 +293,17 @@ function ReForm(props) {
     true,
     {
       fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-      lineNumber: 340,
+      lineNumber: 352,
       columnNumber: 17
     },
     this
   ) }, void 0, false, {
     fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-    lineNumber: 339,
+    lineNumber: 351,
     columnNumber: 13
   }, this) }, void 0, false, {
     fileName: "public/lib/js/esm/src/forms/core/ReForm.tsx",
-    lineNumber: 338,
+    lineNumber: 350,
     columnNumber: 9
   }, this);
 }

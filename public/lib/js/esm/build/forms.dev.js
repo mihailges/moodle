@@ -6,6 +6,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { ReForm } from "./forms/core/ReForm";
+import { useFormDirty } from "./forms/core/formDirty";
 import { ActionGroup } from "./forms/core/ActionGroup";
 import { ActionButton } from "./forms/core/ActionButton";
 import {
@@ -26,6 +27,7 @@ export {
   sendFormEndpointRequest,
   useControlledFormField,
   useFieldErrorResolver,
+  useFormDirty,
   useFormField
 };
 //# sourceMappingURL=forms.dev.js.map

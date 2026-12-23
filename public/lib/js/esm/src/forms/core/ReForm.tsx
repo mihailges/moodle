@@ -67,7 +67,9 @@ export type ReFormProps<V extends FieldValues, P, S> = {
     load?: () => Promise<P>;
     /** What the submit button does, and what the form's ActionButtons do unless they bring their own action. */
     submit?: FormSubmit<P, S>;
-    /** The cancel button, with the text it shows (defaults to the Cancel string). */
+    /** Called when the form becomes dirty (the user changed it) or clean again (it was saved or cancelled). */
+    onDirtyChange?: (dirty: boolean) => void;
+    /** The cancel button, with the text it shows (defaults to the Cancel string). It first resets the form to its loaded record. */
     cancel?: {action: () => void; label?: string};
     /** Converts a loaded or saved payload to form values. Only needed when their shape differs. */
     toForm?: (payload: P) => V;
@@ -177,12 +179,12 @@ const mergeValues = (base: unknown, patch: unknown): unknown => {
  * @returns The form, or its loading or load failure state.
  */
 export function ReForm<V extends FieldValues, P = V, S = P>(props: ReFormProps<V, P, S>) {
-    const {load, submit, cancel, mapErrorPath = identity, children} = props;
+    const {load, submit, cancel, onDirtyChange, mapErrorPath = identity, children} = props;
     // Without converters the form values and the payload have the same shape, which the types cannot express.
     const toForm = props.toForm ?? identity as unknown as (payload: P) => V;
     const toPayload = props.toPayload ?? identity as unknown as (values: V) => P;
     const form = useForm<V>({mode: 'onTouched'});
-    const {reset, setError, setFocus, handleSubmit, watch, formState: {isSubmitting}} = form;
+    const {reset, setError, setFocus, handleSubmit, watch, formState: {isSubmitting, isDirty}} = form;
     const generatedId = useId();
     const formId = props.id ?? generatedId;
     const formElement = useRef<HTMLFormElement>(null);
@@ -253,6 +255,16 @@ export function ReForm<V extends FieldValues, P = V, S = P>(props: ReFormProps<V
     // Load once: later changes of the props must not discard what the user typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const reportedDirty = useRef(false);
+    useEffect(() => {
+        if (reportedDirty.current === isDirty) {
+            return;
+        }
+
+        reportedDirty.current = isDirty;
+        onDirtyChange?.(isDirty);
+    }, [isDirty, onDirtyChange]);
 
     // The message of a saved form no longer applies once the user changes it again.
     // A form which creates a record is dirty from its first edit, so only a change made by the user counts.
@@ -380,7 +392,11 @@ export function ReForm<V extends FieldValues, P = V, S = P>(props: ReFormProps<V
                                 )}
                                 {cancel && (
                                     // Without a label, FormButton shows the Cancel string.
-                                    <FormButton type='button' identifier='cancel' label={cancel.label} onClick={cancel.action} />
+                                    <FormButton type='button' identifier='cancel' label={cancel.label} onClick={() => {
+                                        // Back to the loaded record, so the form is clean again if the host keeps it open.
+                                        reset();
+                                        cancel.action();
+                                    }} />
                                 )}
                             </ActionGroup>
                         </Suspense>

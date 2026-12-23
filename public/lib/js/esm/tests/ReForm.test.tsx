@@ -23,7 +23,7 @@
 import {useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {render as renderUi, screen, waitFor, fireEvent, act} from '@testing-library/react';
-import {ReForm, ActionButton, ActionGroup, FormValidationError, useFormField, useControlledFormField, useFieldErrorResolver} from '@moodle/lms/core/forms';
+import {ReForm, ActionButton, ActionGroup, useFormDirty, FormValidationError, useFormField, useControlledFormField, useFieldErrorResolver} from '@moodle/lms/core/forms';
 
 // @moodlehq/design-system is ESM only; stand in minimal markup for the Button.
 jest.mock('@moodlehq/design-system', () => ({
@@ -603,6 +603,77 @@ describe('core/forms ActionButton', () => {
     it('rejects a button outside a ReForm', () => {
         const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
         expect(() => renderUi(<ActionButton name="a" label="Go" />)).toThrow('inside a ReForm');
+        error.mockRestore();
+    });
+});
+
+describe('core/forms dirty state', () => {
+    beforeEach(() => {
+        mockString('save', 'core', 'Save');
+        mockString('cancel', 'core', 'Cancel');
+        mockString('saving', 'form', 'Saving');
+        mockString('changessaved', 'core', 'Changes saved');
+    });
+
+    const DirtyNotice = () => (useFormDirty() ? <p>Unsaved changes</p> : null);
+
+    it('tells the host when the form becomes dirty and when it is clean again', async() => {
+        const onDirtyChange = jest.fn();
+        await render(
+            <ReForm
+                load={async() => Promise.resolve({name: 'a'})}
+                submit={{action: jest.fn(async() => Promise.resolve({name: 'b'}))}}
+                onDirtyChange={onDirtyChange}
+            >
+                <TestField name="name" label="Name" />
+            </ReForm>,
+        );
+        expect(onDirtyChange).not.toHaveBeenCalled();
+
+        type(screen.getByLabelText('Name'), 'b');
+        await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+
+        await act(async() => {
+            fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+        });
+        await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+        expect(onDirtyChange).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows the dirty state to a component inside the form', async() => {
+        await render(
+            <ReForm load={async() => Promise.resolve({name: 'a'})}>
+                <TestField name="name" label="Name" />
+                <DirtyNotice />
+            </ReForm>,
+        );
+        expect(screen.queryByText('Unsaved changes')).toBeNull();
+        type(screen.getByLabelText('Name'), 'b');
+        await waitFor(() => expect(screen.getByText('Unsaved changes')).not.toBeNull());
+    });
+
+    it('resets the form to the loaded record when it is cancelled', async() => {
+        const onDirtyChange = jest.fn();
+        const cancel = jest.fn();
+        await render(
+            <ReForm load={async() => Promise.resolve({name: 'a'})} cancel={{action: cancel}} onDirtyChange={onDirtyChange}>
+                <TestField name="name" label="Name" />
+            </ReForm>,
+        );
+        type(screen.getByLabelText('Name'), 'typed');
+        await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+
+        await act(async() => {
+            fireEvent.click(screen.getByRole('button', {name: 'Cancel'}));
+        });
+        expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('a');
+        expect(cancel).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+    });
+
+    it('rejects the hook outside a ReForm', () => {
+        const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        expect(() => renderUi(<DirtyNotice />)).toThrow('inside a ReForm');
         error.mockRestore();
     });
 });

@@ -3,6 +3,10 @@
     "eject": "risky",
     "wrap": "risky"
   },
+  "forms/core/ActionGroup": {
+    "eject": "prohibited",
+    "wrap": "prohibited"
+  },
   "forms/core/ActionButton": {
     "eject": "prohibited",
     "wrap": "prohibited"

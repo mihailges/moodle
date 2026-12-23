@@ -6,6 +6,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { ReForm } from "./forms/core/ReForm";
+import { ActionGroup } from "./forms/core/ActionGroup";
 import { ActionButton } from "./forms/core/ActionButton";
 import {
   useFormField,
@@ -17,6 +18,7 @@ import { FormRequestError } from "./forms/core/FormRequestError";
 import { sendFormEndpointRequest } from "./forms/core/formEndpointRequest";
 export {
   ActionButton,
+  ActionGroup,
   FormRequestError,
   FormValidationError,
   ReForm,

@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "sources": ["../../../src/forms/core/ActionGroup.tsx"],
+  "sourceRoot": "../../../../../../sources/public/lib/js/esm/build",
+  "sourcesContent": ["// This file is part of Moodle - http://moodle.org/\n//\n// Moodle is free software: you can redistribute it and/or modify\n// it under the terms of the GNU General Public License as published by\n// the Free Software Foundation, either version 3 of the License, or\n// (at your option) any later version.\n//\n// Moodle is distributed in the hope that it will be useful,\n// but WITHOUT ANY WARRANTY; without even the implied warranty of\n// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n// GNU General Public License for more details.\n//\n// You should have received a copy of the GNU General Public License\n// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.\n\n/**\n * The layout of the buttons of a form.\n *\n * @module     core/forms/core/ActionGroup\n * @copyright  2026 Mihail Geshoski <mihailgesoski@gmail.com>\n * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later\n */\n\nimport type {ReactNode} from 'react';\n\n/**\n * Lays the buttons of a form out in a row, with the spacing the default buttons have.\n *\n * @param props The component props.\n * @param props.children The buttons of the form.\n * @returns The row of buttons.\n */\nexport function ActionGroup({children}: {children: ReactNode}) {\n    return <div className='d-flex gap-2 mt-4'>{children}</div>;\n}\n"],
+  "mappings": ";;AAiCW;AAlBX;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAiBO,SAAS,YAAY,EAAC,SAAQ,GAA0B;AAC3D,SAAO,uBAAC,SAAI,WAAU,qBAAqB,YAApC;AAAA;AAAA;AAAA;AAAA,SAA6C;AACxD;AAFgB;",
+  "names": []
+}

@@ -22,7 +22,7 @@
 
 import {useRef, useState} from 'react';
 import {render as renderUi, screen, waitFor, fireEvent, act} from '@testing-library/react';
-import {ReForm, ActionButton, FormValidationError, useFormField, useControlledFormField, useFieldErrorResolver} from '@moodle/lms/core/forms';
+import {ReForm, ActionButton, ActionGroup, FormValidationError, useFormField, useControlledFormField, useFieldErrorResolver} from '@moodle/lms/core/forms';
 
 // @moodlehq/design-system is ESM only; stand in minimal markup for the Button.
 jest.mock('@moodlehq/design-system', () => ({
@@ -554,6 +554,18 @@ describe('core/forms ActionButton', () => {
         await press('Go');
         await waitFor(() => expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true'));
         expect(document.activeElement).toBe(screen.getByLabelText('Email'));
+    });
+
+    it('lays the buttons out in a group, and a button which is further down the tree still submits', async() => {
+        const action = jest.fn(async() => Promise.resolve('a'));
+        await render(
+            <ReForm submit={{action}}>
+                <ActionGroup><div><ActionButton name="deep" label="Deep" /></div></ActionGroup>
+            </ReForm>,
+        );
+        expect(screen.getByRole('button', {name: 'Deep'}).closest('.d-flex')).not.toBeNull();
+        await press('Deep');
+        expect(action).toHaveBeenCalledTimes(1);
     });
 
     it('rejects a button outside a ReForm', () => {

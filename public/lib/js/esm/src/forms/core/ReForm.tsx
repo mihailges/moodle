@@ -40,6 +40,7 @@ import {
     type Path,
 } from 'react-hook-form';
 import {Button} from '@moodlehq/design-system';
+import {ActionGroup} from './ActionGroup';
 import {FieldRegistry} from './FieldRegistry';
 import {FormContext, type ActionRequest} from './formContext';
 import {isFormValidationError} from './FormValidationError';
@@ -354,7 +355,7 @@ export function ReForm<V extends FieldValues, P = V, S = P>(props: ReFormProps<V
                     </div>
                     {customActions === 0 && (submit !== undefined || cancel !== undefined) && (
                         <Suspense fallback={null}>
-                            <div className='d-flex gap-2 mt-4'>
+                            <ActionGroup>
                                 {submit && (
                                     <FormButton
                                         type='submit'
@@ -375,7 +376,7 @@ export function ReForm<V extends FieldValues, P = V, S = P>(props: ReFormProps<V
                                     // Without a label, FormButton shows the Cancel string.
                                     <FormButton type='button' identifier='cancel' label={cancel.label} onClick={cancel.action} />
                                 )}
-                            </div>
+                            </ActionGroup>
                         </Suspense>
                     )}
                 </form>
